@@ -74,6 +74,15 @@ async def answer_meeting_question(
         item for item in raw_results if item["similarity_score"] >= resolved_min_sim
     ]
 
+    if not filtered_results and meeting_id is not None and raw_results:
+        logger.debug(
+            "No chunks met similarity threshold %.3f for meeting %d; falling back to top-%d retrieved chunks.",
+            resolved_min_sim,
+            meeting_id,
+            len(raw_results),
+        )
+        filtered_results = raw_results
+
     if not filtered_results:
         scope_desc = (
             "the selected meeting"

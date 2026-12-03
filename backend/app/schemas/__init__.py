@@ -1,7 +1,7 @@
 from app.schemas.auth import (
     TokenResponse,
-    UserCreate,
-    UserLogin,
+    UserLoginRequest,
+    UserRegisterRequest,
     UserResponse,
 )
 from app.schemas.chat import (
@@ -27,25 +27,24 @@ from app.schemas.meeting_analysis import (
     DeadlineItem,
     DecisionItem,
     KeyPointItem,
-    MeetingAnalysisCreate,
     MeetingAnalysisResponse,
     UnresolvedQuestionItem,
 )
 from app.schemas.nlp import (
-    KeywordItem,
-    NamedEntityItem,
-    SentenceItem,
+    ExtractedEntity,
+    ExtractedKeyword,
+    LinguisticMetadata,
+    SentenceInsight,
     TraditionalNLPResult,
 )
 from app.schemas.transcript import (
-    MeetingTranscriptCreate,
     MeetingTranscriptResponse,
     TranscriptSegment,
 )
 
 __all__ = [
-    "UserCreate",
-    "UserLogin",
+    "UserRegisterRequest",
+    "UserLoginRequest",
     "UserResponse",
     "TokenResponse",
     "MeetingCreateMetadata",
@@ -55,18 +54,17 @@ __all__ = [
     "IndexingStartResponse",
     "IndexingStatusResponse",
     "TranscriptSegment",
-    "MeetingTranscriptCreate",
     "MeetingTranscriptResponse",
     "KeyPointItem",
     "DecisionItem",
     "ActionItem",
     "DeadlineItem",
     "UnresolvedQuestionItem",
-    "MeetingAnalysisCreate",
     "MeetingAnalysisResponse",
-    "KeywordItem",
-    "NamedEntityItem",
-    "SentenceItem",
+    "ExtractedKeyword",
+    "ExtractedEntity",
+    "SentenceInsight",
+    "LinguisticMetadata",
     "TraditionalNLPResult",
     "ChatMessageCreate",
     "ChatMessageResponse",
