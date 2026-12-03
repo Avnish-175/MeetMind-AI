@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.api.routes.agent import router as agent_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.calendar import router as calendar_router
 from app.api.routes.chat import router as chat_router
@@ -39,6 +40,7 @@ app.include_router(chat_router)
 app.include_router(tasks_router)
 app.include_router(calendar_router)
 app.include_router(notes_router)
+app.include_router(agent_router)
 
 
 @app.get("/", tags=["Status"])

@@ -1,4 +1,4 @@
-export type ChatMode = 'general' | 'meeting';
+export type ChatMode = 'general' | 'meeting' | 'agent';
 
 export interface CitationItem {
   meeting_id: number;

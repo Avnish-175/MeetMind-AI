@@ -79,12 +79,18 @@ export function ChatPage() {
     isCreatingConversation,
     deletingConversationId,
     error,
+    toolExecutions,
+    pendingActions,
+    decidingActionId,
     loadConversations,
     selectConversation,
     startNewConversation,
     setChatMode,
     setSelectedMeetingId,
     sendMessage,
+    loadPendingActions,
+    approveAction,
+    rejectAction,
     updateTitle,
     removeConversation,
     clearError,
@@ -416,6 +422,21 @@ export function ChatPage() {
                 <Video className="h-3.5 w-3.5 text-indigo-600" />
                 Meeting Chat
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleModeChange('agent');
+                  void loadPendingActions();
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  chatMode === 'agent'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Cpu className="h-3.5 w-3.5 text-indigo-600" />
+                Agent Mode
+              </button>
             </div>
           </div>
 
@@ -629,6 +650,109 @@ export function ChatPage() {
                     </div>
                   );
                 })}
+
+                {/* Agent Tool Execution Indicators & Pending Approval Cards */}
+                {chatMode === 'agent' && toolExecutions.length > 0 && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Tools Executed ({toolExecutions.length})
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {toolExecutions.map((trace, idx) => (
+                        <span
+                          key={`${trace.tool_name}-${idx}`}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                            trace.status === 'success'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                              : 'border-rose-200 bg-rose-50 text-rose-800'
+                          }`}
+                          title={trace.summary}
+                        >
+                          <Cpu className="h-3 w-3" />
+                          {trace.tool_name}: {trace.summary}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {chatMode === 'agent' && pendingActions.length > 0 && (
+                  <div className="space-y-3">
+                    {pendingActions.map((action) => {
+                      const isDeciding = decidingActionId === action.id;
+                      const isPending = action.approval_status === 'pending';
+                      return (
+                        <div
+                          key={action.id}
+                          className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 shadow-2xs"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-800">
+                                {action.tool_name}
+                              </span>
+                              <h4 className="mt-1.5 text-sm font-semibold text-slate-900">
+                                {action.action_summary}
+                              </h4>
+                            </div>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ${
+                                action.execution_status === 'executed'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : action.approval_status === 'rejected'
+                                    ? 'bg-slate-200 text-slate-700'
+                                    : action.execution_status === 'failed'
+                                      ? 'bg-rose-100 text-rose-800'
+                                      : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {action.execution_status === 'executed'
+                                ? 'Executed'
+                                : action.approval_status}
+                            </span>
+                          </div>
+
+                          <pre className="mt-2 overflow-x-auto rounded-lg bg-white/80 p-2.5 text-[11px] text-slate-700 border border-indigo-100">
+                            {JSON.stringify(action.arguments, null, 2)}
+                          </pre>
+
+                          {action.error_message && (
+                            <p className="mt-2 text-xs text-rose-700">
+                              Error: {action.error_message}
+                            </p>
+                          )}
+
+                          {isPending && (
+                            <div className="mt-3 flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isDeciding}
+                                onClick={() => void approveAction(action.id)}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                              >
+                                {isDeciding ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Check className="h-3.5 w-3.5" />
+                                )}
+                                Approve & Execute
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isDeciding}
+                                onClick={() => void rejectAction(action.id)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Assistant Generating State */}
                 {isSendingMessage && (

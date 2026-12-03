@@ -8,6 +8,14 @@ import {
   sendChatMessage,
   updateConversationTitle,
 } from '../services/chatApi';
+import {
+  approveAgentAction,
+  extractAgentErrorMessage,
+  fetchPendingActions,
+  rejectAgentAction,
+  sendAgentMessage,
+} from '../services/agentApi';
+import type { PendingAgentAction, ToolExecutionTrace } from '../types/agent';
 import type {
   ChatMessage,
   ChatMode,
@@ -27,6 +35,9 @@ interface ChatState {
   isCreatingConversation: boolean;
   deletingConversationId: number | null;
   error: string | null;
+  toolExecutions: ToolExecutionTrace[];
+  pendingActions: PendingAgentAction[];
+  decidingActionId: number | null;
 
   loadConversations: () => Promise<void>;
   selectConversation: (id: number) => Promise<void>;
@@ -34,6 +45,9 @@ interface ChatState {
   setChatMode: (mode: ChatMode) => void;
   setSelectedMeetingId: (meetingId: number | null) => void;
   sendMessage: (content: string) => Promise<void>;
+  loadPendingActions: () => Promise<void>;
+  approveAction: (actionId: number) => Promise<void>;
+  rejectAction: (actionId: number) => Promise<void>;
   updateTitle: (id: number, title: string) => Promise<void>;
   removeConversation: (id: number) => Promise<void>;
   clearActiveConversation: () => void;
@@ -52,6 +66,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
   isCreatingConversation: false,
   deletingConversationId: null,
   error: null,
+  toolExecutions: [],
+  pendingActions: [],
+  decidingActionId: null,
 
   loadConversations: async () => {
     set({ isLoadingConversations: true, error: null });
@@ -167,7 +184,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({ isSendingMessage: true, error: null });
 
     try {
-      await sendChatMessage(targetId, trimmed, chatMode, resolvedMeetingId);
+      if (chatMode === 'agent') {
+        const agentRes = await sendAgentMessage(trimmed, targetId);
+        set((state) => ({
+          toolExecutions: agentRes.tool_executions,
+          pendingActions: [
+            ...agentRes.pending_actions,
+            ...state.pendingActions.filter(
+              (existing) =>
+                !agentRes.pending_actions.some((p) => p.id === existing.id)
+            ),
+          ],
+        }));
+      } else {
+        await sendChatMessage(targetId, trimmed, chatMode, resolvedMeetingId);
+      }
 
       // Re-fetch conversation details to get synced messages from database
       const updatedDetail = await fetchConversationById(targetId);
@@ -244,6 +275,51 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   clearActiveConversation: () => {
     set({ activeConversationId: null, currentConversation: null });
+  },
+
+  loadPendingActions: async () => {
+    try {
+      const items = await fetchPendingActions();
+      set({ pendingActions: items });
+    } catch {
+      // Ignore silent refresh failure
+    }
+  },
+
+  approveAction: async (actionId: number) => {
+    set({ decidingActionId: actionId, error: null });
+    try {
+      const res = await approveAgentAction(actionId);
+      set((state) => ({
+        pendingActions: state.pendingActions.map((a) =>
+          a.id === actionId ? res.action : a
+        ),
+        decidingActionId: null,
+      }));
+    } catch (err) {
+      set({
+        error: extractAgentErrorMessage(err, 'Failed to approve action.'),
+        decidingActionId: null,
+      });
+    }
+  },
+
+  rejectAction: async (actionId: number) => {
+    set({ decidingActionId: actionId, error: null });
+    try {
+      const res = await rejectAgentAction(actionId);
+      set((state) => ({
+        pendingActions: state.pendingActions.map((a) =>
+          a.id === actionId ? res.action : a
+        ),
+        decidingActionId: null,
+      }));
+    } catch (err) {
+      set({
+        error: extractAgentErrorMessage(err, 'Failed to reject action.'),
+        decidingActionId: null,
+      });
+    }
   },
 
   clearError: () => {

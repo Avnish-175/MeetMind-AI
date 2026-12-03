@@ -4,6 +4,7 @@ from app.models.conversation import Conversation
 from app.models.meeting import Meeting
 from app.models.meeting_analysis import MeetingAnalysis
 from app.models.note import Note
+from app.models.pending_agent_action import PendingAgentAction
 from app.models.task import Subtask, Task
 from app.models.transcript import MeetingTranscript
 from app.models.user import User
@@ -19,4 +20,5 @@ __all__ = [
     "Subtask",
     "CalendarEvent",
     "Note",
+    "PendingAgentAction",
 ]

@@ -1,3 +1,10 @@
+from app.schemas.agent import (
+    AgentActionDecisionResponse,
+    AgentChatRequest,
+    AgentChatResponse,
+    PendingActionResponse,
+    ToolExecutionTrace,
+)
 from app.schemas.auth import (
     TokenResponse,
     UserLoginRequest,
@@ -112,4 +119,9 @@ __all__ = [
     "NoteUpdate",
     "NoteResponse",
     "NoteListResponse",
+    "AgentChatRequest",
+    "AgentChatResponse",
+    "AgentActionDecisionResponse",
+    "PendingActionResponse",
+    "ToolExecutionTrace",
 ]
