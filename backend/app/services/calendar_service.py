@@ -1,10 +1,12 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy import asc
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.config import settings
 from app.models.calendar_event import CalendarEvent
 from app.models.meeting import Meeting
 from app.models.task import Task
@@ -13,6 +15,12 @@ from app.schemas.calendar_event import (
     CalendarEventResponse,
     CalendarEventUpdate,
 )
+
+
+def _to_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=ZoneInfo(settings.APP_TIMEZONE))
+    return dt.astimezone(timezone.utc)
 
 
 def _validate_links(
@@ -95,11 +103,14 @@ def create_calendar_event(
     elif payload.meeting_id is not None and resolved_source == "Manual":
         resolved_source = "Meeting"
 
+    start_utc = _to_utc(payload.start_datetime)
+    end_utc = _to_utc(payload.end_datetime)
+
     has_overlap = _check_overlap(
         db,
         user_id,
-        payload.start_datetime,
-        payload.end_datetime,
+        start_utc,
+        end_utc,
         payload.all_day,
     )
 
@@ -107,8 +118,8 @@ def create_calendar_event(
         user_id=user_id,
         title=payload.title,
         description=payload.description,
-        start_datetime=payload.start_datetime,
-        end_datetime=payload.end_datetime,
+        start_datetime=start_utc,
+        end_datetime=end_utc,
         all_day=payload.all_day,
         location=payload.location,
         event_type=payload.event_type,
@@ -196,8 +207,8 @@ def update_calendar_event(
     """Update a user-owned calendar event, validating start/end datetime ordering."""
     event = get_calendar_event_by_id(db, user_id, event_id)
 
-    new_start = payload.start_datetime if payload.start_datetime is not None else event.start_datetime
-    new_end = payload.end_datetime if payload.end_datetime is not None else event.end_datetime
+    new_start = _to_utc(payload.start_datetime) if payload.start_datetime is not None else event.start_datetime
+    new_end = _to_utc(payload.end_datetime) if payload.end_datetime is not None else event.end_datetime
     if new_end <= new_start:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

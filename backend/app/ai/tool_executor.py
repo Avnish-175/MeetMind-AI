@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from pydantic import ValidationError
@@ -7,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.tool_registry import TOOL_REGISTRY
+from app.core.config import settings
 from app.models.meeting import Meeting
 from app.models.meeting_analysis import MeetingAnalysis
 from app.models.pending_agent_action import PendingAgentAction
@@ -40,10 +42,13 @@ def _parse_iso_dt(value: str | None) -> datetime | None:
     normalized = value.strip()
     if normalized.endswith("Z"):
         normalized = normalized[:-1] + "+00:00"
-    dt = datetime.fromisoformat(normalized)
+    try:
+        dt = datetime.fromisoformat(normalized)
+    except ValueError as exc:
+        raise ValueError(f"Invalid or ambiguous datetime '{value}'. Use ISO-8601 format.") from exc
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt
+        dt = dt.replace(tzinfo=ZoneInfo(settings.APP_TIMEZONE))
+    return dt.astimezone(timezone.utc)
 
 
 def _build_action_summary(tool_name: str, args: dict[str, Any]) -> str:
@@ -271,6 +276,24 @@ def stage_write_tool(
         return False, f"Invalid arguments for {tool_name}: {exc}", None
 
     args_dict = validated.model_dump(mode="json")
+
+    # Validate datetime fields early so invalid/ambiguous dates are never staged
+    try:
+        if tool_name == "create_task" and args_dict.get("due_date"):
+            _parse_iso_dt(args_dict["due_date"])
+        elif tool_name == "create_calendar_event":
+            s_dt = _parse_iso_dt(args_dict.get("start_datetime"))
+            e_dt = _parse_iso_dt(args_dict.get("end_datetime"))
+            if s_dt is None or e_dt is None or e_dt <= s_dt:
+                return False, "end_datetime must be later than start_datetime.", None
+        elif tool_name == "update_calendar_event":
+            s_dt = _parse_iso_dt(args_dict.get("start_datetime"))
+            e_dt = _parse_iso_dt(args_dict.get("end_datetime"))
+            if s_dt is not None and e_dt is not None and e_dt <= s_dt:
+                return False, "end_datetime must be later than start_datetime.", None
+    except ValueError as exc:
+        return False, str(exc), None
+
     summary = _build_action_summary(tool_name, args_dict)
 
     pending = PendingAgentAction(
