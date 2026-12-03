@@ -13,11 +13,15 @@ if str(BACKEND_DIR) not in sys.path:
 from app.core.config import settings
 from app.database.base import Base
 from app.models import (  # noqa: F401
+    CalendarEvent,
     ChatMessage,
     Conversation,
     Meeting,
     MeetingAnalysis,
     MeetingTranscript,
+    Note,
+    Subtask,
+    Task,
     User,
 )
 

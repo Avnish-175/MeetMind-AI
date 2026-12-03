@@ -8,8 +8,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.routes.auth import router as auth_router
+from app.api.routes.calendar import router as calendar_router
 from app.api.routes.chat import router as chat_router
 from app.api.routes.meetings import router as meetings_router
+from app.api.routes.notes import router as notes_router
+from app.api.routes.tasks import router as tasks_router
 from app.core.config import settings
 from app.database.dependencies import get_db
 
@@ -33,6 +36,9 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(meetings_router)
 app.include_router(chat_router)
+app.include_router(tasks_router)
+app.include_router(calendar_router)
+app.include_router(notes_router)
 
 
 @app.get("/", tags=["Status"])

@@ -16,6 +16,7 @@ from app.models.chat_message import ChatMessage
 from app.models.conversation import Conversation
 from app.models.meeting import Meeting
 from app.schemas.chat import ConversationCreate
+from app.services.productivity_assistant_service import build_productivity_system_prompt
 from app.services.rag_service import answer_meeting_question
 
 logger = logging.getLogger(__name__)
@@ -234,9 +235,15 @@ async def send_user_message_and_generate_response(
         citations_data = rag_result.get("citations") or None
     else:
         try:
+            system_prompt = build_productivity_system_prompt(
+                base_prompt=DEFAULT_CHAT_SYSTEM_PROMPT,
+                db=db,
+                user_id=user_id,
+                query_text=clean_content,
+            )
             assistant_content = await generate_chat_response(
                 messages=context_messages,
-                system_prompt=DEFAULT_CHAT_SYSTEM_PROMPT,
+                system_prompt=system_prompt,
             )
         except (OllamaConnectionError, OllamaModelNotFoundError, LLMServiceError, Exception) as exc:
             logger.error(

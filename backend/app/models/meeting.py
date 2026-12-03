@@ -7,7 +7,10 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database.base import Base
 
 if TYPE_CHECKING:
+    from app.models.calendar_event import CalendarEvent
     from app.models.meeting_analysis import MeetingAnalysis
+    from app.models.note import Note
+    from app.models.task import Task
     from app.models.transcript import MeetingTranscript
     from app.models.user import User
 
@@ -71,3 +74,6 @@ class Meeting(Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
+    tasks: Mapped[list["Task"]] = relationship(back_populates="meeting")
+    calendar_events: Mapped[list["CalendarEvent"]] = relationship(back_populates="meeting")
+    notes: Mapped[list["Note"]] = relationship(back_populates="meeting")

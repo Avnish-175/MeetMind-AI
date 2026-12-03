@@ -18,8 +18,19 @@ import {
 } from 'lucide-react';
 import { DeleteMeetingModal } from '../../components/meetings/DeleteMeetingModal';
 import { MeetingAnalysisSection } from '../../components/meetings/MeetingAnalysisSection';
+import { CreateEventModal } from '../../components/calendar/CreateEventModal';
+import { CreateNoteModal } from '../../components/notes/CreateNoteModal';
+import { CreateTaskModal } from '../../components/tasks/CreateTaskModal';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { fetchTasks } from '../../services/taskApi';
+import { useCalendarStore } from '../../store/useCalendarStore';
 import { useMeetingStore } from '../../store/useMeetingStore';
+import { useNoteStore } from '../../store/useNoteStore';
+import { useTaskStore } from '../../store/useTaskStore';
+import type { CreateCalendarEventPayload } from '../../types/calendar';
+import type { ActionItem } from '../../types/meeting';
+import type { CreateNotePayload } from '../../types/note';
+import type { CreateTaskPayload } from '../../types/task';
 import {
   formatDuration,
   formatFileSize,
@@ -66,6 +77,16 @@ export function MeetingDetailPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [highlightedSegmentId, setHighlightedSegmentId] = useState<number | null>(null);
 
+  const { addTask } = useTaskStore();
+  const { addNote } = useNoteStore();
+  const { addEvent } = useCalendarStore();
+
+  const [createdActionItemIds, setCreatedActionItemIds] = useState<Set<string>>(new Set());
+  const [taskModalInitials, setTaskModalInitials] = useState<Partial<CreateTaskPayload> | null>(null);
+  const [noteModalInitials, setNoteModalInitials] = useState<Partial<CreateNotePayload> | null>(null);
+  const [eventModalInitials, setEventModalInitials] = useState<Partial<CreateCalendarEventPayload> | null>(null);
+  const [integrationBanner, setIntegrationBanner] = useState<string | null>(null);
+
   const numericId = meetingId ? Number(meetingId) : NaN;
   const isValidId = Number.isInteger(numericId) && numericId > 0;
 
@@ -76,6 +97,17 @@ export function MeetingDetailPage() {
     void loadMeetingById(numericId);
     void loadTranscript(numericId);
     void loadAnalysis(numericId);
+    void fetchTasks({ meeting_id: numericId, limit: 200 })
+      .then((res) => {
+        const ids = new Set<string>();
+        res.items.forEach((t) => {
+          if (t.meeting_action_item_id) ids.add(t.meeting_action_item_id);
+        });
+        setCreatedActionItemIds(ids);
+      })
+      .catch(() => {
+        setCreatedActionItemIds(new Set());
+      });
     return () => {
       clearSelectedMeeting();
     };
@@ -408,6 +440,19 @@ export function MeetingDetailPage() {
         </dl>
       </section>
 
+      {integrationBanner && (
+        <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+          <span>{integrationBanner}</span>
+          <button
+            type="button"
+            onClick={() => setIntegrationBanner(null)}
+            className="underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Meeting Intelligence (Step 7E) */}
       <MeetingAnalysisSection
         analysis={analysis}
@@ -417,6 +462,68 @@ export function MeetingDetailPage() {
         error={analysisError}
         onStartAnalysis={() => void triggerAnalysis(selectedMeeting.id)}
         onJumpToSegment={handleJumpToSegment}
+        createdActionItemIds={createdActionItemIds}
+        onCreateTaskFromActionItem={(item: ActionItem, index: number) => {
+          const descParts: string[] = [];
+          if (item.responsible_person) {
+            descParts.push(`Responsible: ${item.responsible_person}`);
+          }
+          if (item.due_date) {
+            descParts.push(`Mentioned Due Date: ${item.due_date}`);
+          }
+          if (item.transcript_segment_ids?.length) {
+            descParts.push(`Transcript Segments: #${item.transcript_segment_ids.join(', #')}`);
+          }
+          if (item.start_time !== null) {
+            descParts.push(`Timestamp: ${formatTimestamp(item.start_time)}`);
+          }
+          descParts.push(`Source Meeting: ${selectedMeeting.title}`);
+
+          const parsedDue =
+            item.due_date && !Number.isNaN(Date.parse(item.due_date))
+              ? new Date(item.due_date).toISOString()
+              : null;
+
+          const priorityMap = {
+            high: 'High',
+            medium: 'Medium',
+            low: 'Low',
+          } as const;
+
+          setTaskModalInitials({
+            title: item.text.slice(0, 240),
+            description: descParts.join('\n'),
+            priority: item.priority ? priorityMap[item.priority] : 'Medium',
+            status: 'Todo',
+            due_date: parsedDue,
+            source_type: 'Meeting',
+            meeting_id: selectedMeeting.id,
+            meeting_action_item_id: `action_${index}`,
+          });
+        }}
+        onCreateNoteFromMeeting={(title, content) => {
+          setNoteModalInitials({
+            title: `${selectedMeeting.title} — ${title}`.slice(0, 240),
+            content,
+            note_type: 'Meeting',
+            meeting_id: selectedMeeting.id,
+          });
+        }}
+        onCreateCalendarEventFromMeeting={(title, description) => {
+          const start = new Date(Date.now() + 24 * 60 * 60 * 1000);
+          start.setMinutes(0, 0, 0);
+          const end = new Date(start.getTime() + 60 * 60 * 1000);
+          setEventModalInitials({
+            title: `${selectedMeeting.title}: ${title}`.slice(0, 240),
+            description,
+            start_datetime: start.toISOString(),
+            end_datetime: end.toISOString(),
+            event_type: 'Meeting',
+            source_type: 'Meeting',
+            meeting_id: selectedMeeting.id,
+            reminder_minutes: 15,
+          });
+        }}
       />
 
       {/* Timestamped Transcript Section */}
@@ -563,6 +670,46 @@ export function MeetingDetailPage() {
           setIsDeleteOpen(false);
         }}
         onConfirm={() => void handleConfirmDelete()}
+      />
+
+      <CreateTaskModal
+        isOpen={taskModalInitials !== null}
+        onClose={() => setTaskModalInitials(null)}
+        initialValues={taskModalInitials ?? undefined}
+        modalTitle="Create Task from Action Item"
+        onSubmit={async (payload) => {
+          const created = await addTask(payload);
+          if (created.meeting_action_item_id) {
+            setCreatedActionItemIds((prev) => {
+              const next = new Set(prev);
+              next.add(created.meeting_action_item_id!);
+              return next;
+            });
+          }
+          setIntegrationBanner(`Task "${created.title}" created and linked to this meeting.`);
+        }}
+      />
+
+      <CreateNoteModal
+        isOpen={noteModalInitials !== null}
+        onClose={() => setNoteModalInitials(null)}
+        initialValues={noteModalInitials ?? undefined}
+        modalTitle="Create Smart Note from Meeting"
+        onSubmit={async (payload) => {
+          const created = await addNote(payload);
+          setIntegrationBanner(`Smart note "${created.title}" saved and linked to this meeting.`);
+        }}
+      />
+
+      <CreateEventModal
+        isOpen={eventModalInitials !== null}
+        onClose={() => setEventModalInitials(null)}
+        initialValues={eventModalInitials ?? undefined}
+        modalTitle="Schedule Calendar Event from Meeting"
+        onSubmit={async (payload) => {
+          const created = await addEvent(payload);
+          setIntegrationBanner(`Calendar event "${created.title}" scheduled.`);
+        }}
       />
     </div>
   );

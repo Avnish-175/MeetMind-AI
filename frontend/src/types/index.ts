@@ -34,6 +34,38 @@ export type {
   UpdateConversationPayload,
 } from './chat';
 
+export type {
+  CreateTaskPayload,
+  Subtask,
+  Task,
+  TaskFilterParams,
+  TaskListResponse,
+  TaskPriority,
+  TaskSourceType,
+  TaskStatus,
+  TaskSummaryCounts,
+  UpdateTaskPayload,
+} from './task';
+
+export type {
+  CalendarEventListResponse,
+  CalendarEventRecord,
+  CalendarFilterParams,
+  CreateCalendarEventPayload,
+  EventSourceType,
+  EventType,
+  UpdateCalendarEventPayload,
+} from './calendar';
+
+export type {
+  CreateNotePayload,
+  Note,
+  NoteFilterParams,
+  NoteListResponse,
+  NoteType,
+  UpdateNotePayload,
+} from './note';
+
 export interface MeetingSummary {
   id: string;
   title: string;

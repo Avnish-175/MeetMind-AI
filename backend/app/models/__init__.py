@@ -1,7 +1,10 @@
+from app.models.calendar_event import CalendarEvent
 from app.models.chat_message import ChatMessage
 from app.models.conversation import Conversation
 from app.models.meeting import Meeting
 from app.models.meeting_analysis import MeetingAnalysis
+from app.models.note import Note
+from app.models.task import Subtask, Task
 from app.models.transcript import MeetingTranscript
 from app.models.user import User
 
@@ -12,4 +15,8 @@ __all__ = [
     "MeetingAnalysis",
     "Conversation",
     "ChatMessage",
+    "Task",
+    "Subtask",
+    "CalendarEvent",
+    "Note",
 ]

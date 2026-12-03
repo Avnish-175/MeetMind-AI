@@ -1,0 +1,126 @@
+import { useEffect, useState } from 'react';
+import { FileText, Plus } from 'lucide-react';
+import { CreateNoteModal } from '../../components/notes/CreateNoteModal';
+import { NoteCard } from '../../components/notes/NoteCard';
+import { NoteDetails } from '../../components/notes/NoteDetails';
+import { NotesSearch } from '../../components/notes/NotesSearch';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useNoteStore } from '../../store/useNoteStore';
+
+export function NotesPage() {
+  useDocumentTitle('Notes');
+
+  const {
+    notes,
+    selectedNote,
+    filters,
+    isLoading,
+    error,
+    setFilters,
+    selectNote,
+    loadNotes,
+    addNote,
+    editNote,
+    togglePin,
+    removeNote,
+    clearError,
+  } = useNoteStore();
+
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+
+  useEffect(() => {
+    void loadNotes();
+  }, [filters, loadNotes]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Smart Notes
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Organize personal notes, pinned references, and structured meeting takeaways.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsCreateOpen(true)}
+          className="inline-flex w-fit items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-xs hover:bg-indigo-700"
+        >
+          <Plus className="h-4 w-4" />
+          New Note
+        </button>
+      </div>
+
+      <NotesSearch filters={filters} onChange={setFilters} />
+
+      {error && (
+        <div className="flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={clearError}
+            className="text-xs font-medium underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-3 lg:col-span-5">
+          {isLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white"
+                />
+              ))}
+            </div>
+          ) : notes.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center">
+              <FileText className="h-8 w-8 text-slate-400" />
+              <h3 className="mt-3 text-sm font-semibold text-slate-900">
+                No notes found
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Create a smart note or save highlights from an analyzed meeting.
+              </p>
+            </div>
+          ) : (
+            notes.map((note) => (
+              <NoteCard
+                key={note.id}
+                note={note}
+                isSelected={selectedNote?.id === note.id}
+                onSelect={selectNote}
+                onTogglePin={(n) => void togglePin(n)}
+              />
+            ))
+          )}
+        </div>
+
+        <div className="lg:col-span-7">
+          <NoteDetails
+            note={selectedNote}
+            onUpdate={async (id, payload) => {
+              await editNote(id, payload);
+            }}
+            onTogglePin={togglePin}
+            onDelete={removeNote}
+          />
+        </div>
+      </div>
+
+      <CreateNoteModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onSubmit={async (payload) => {
+          await addNote(payload);
+        }}
+      />
+    </div>
+  );
+}

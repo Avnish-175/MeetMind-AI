@@ -3,18 +3,22 @@ import {
   AlertTriangle,
   Brain,
   CalendarClock,
+  CalendarPlus,
   CheckCircle2,
   CheckSquare,
   Clock,
+  FilePlus2,
   HelpCircle,
   Lightbulb,
   Loader2,
+  PlusSquare,
   RefreshCw,
   Sparkles,
   Tag,
   User,
 } from 'lucide-react';
 import type {
+  ActionItem,
   BaseInsightItem,
   MeetingAnalysis,
 } from '../../types/meeting';
@@ -31,6 +35,14 @@ interface MeetingAnalysisSectionProps {
   error: string | null;
   onStartAnalysis: () => void;
   onJumpToSegment: (segmentId: number) => void;
+  onCreateTaskFromActionItem?: (item: ActionItem, index: number) => void;
+  createdActionItemIds?: Set<string>;
+  onCreateNoteFromMeeting?: (title: string, content: string) => void;
+  onCreateCalendarEventFromMeeting?: (
+    title: string,
+    description: string,
+    dueDate?: string | null
+  ) => void;
 }
 
 function EvidenceBadges({
@@ -84,6 +96,10 @@ export function MeetingAnalysisSection({
   error,
   onStartAnalysis,
   onJumpToSegment,
+  onCreateTaskFromActionItem,
+  createdActionItemIds,
+  onCreateNoteFromMeeting,
+  onCreateCalendarEventFromMeeting,
 }: MeetingAnalysisSectionProps) {
   const isProcessing =
     isStarting || analysis?.status === 'processing' || analysis?.status === 'pending';
@@ -227,9 +243,59 @@ export function MeetingAnalysisSection({
         <div className="space-y-6">
           {/* 1. AI Summary */}
           <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Sparkles className="h-4 w-4 text-indigo-600" />
-              <h3>AI Summary</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <Sparkles className="h-4 w-4 text-indigo-600" />
+                <h3>AI Summary</h3>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {onCreateNoteFromMeeting && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const lines: string[] = [];
+                      if (analysis.summary) {
+                        lines.push(`## Summary\n${analysis.summary}`);
+                      }
+                      if (analysis.key_points.length > 0) {
+                        lines.push(
+                          `## Key Points\n${analysis.key_points
+                            .map((p) => `- ${p.text}`)
+                            .join('\n')}`
+                        );
+                      }
+                      if (analysis.decisions.length > 0) {
+                        lines.push(
+                          `## Decisions\n${analysis.decisions
+                            .map((d) => `- ${d.text}`)
+                            .join('\n')}`
+                        );
+                      }
+                      onCreateNoteFromMeeting('Meeting Summary & Highlights', lines.join('\n\n'));
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+                  >
+                    <FilePlus2 className="h-3.5 w-3.5" />
+                    Create Note
+                  </button>
+                )}
+                {onCreateCalendarEventFromMeeting && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onCreateCalendarEventFromMeeting(
+                        'Meeting Follow-up',
+                        analysis.summary ?? '',
+                        null
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+                  >
+                    <CalendarPlus className="h-3.5 w-3.5" />
+                    Schedule Follow-up
+                  </button>
+                )}
+              </div>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-slate-700">
               {analysis.summary || 'No summary was generated for this meeting.'}
@@ -381,11 +447,30 @@ export function MeetingAnalysisSection({
                         )}
                       </div>
                     </div>
-                    <div className="mt-3 border-t border-slate-100 pt-2.5">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
                       <EvidenceBadges
                         item={item}
                         onJumpToSegment={onJumpToSegment}
                       />
+                      {onCreateTaskFromActionItem && (() => {
+                        const actionId = `action_${idx}`;
+                        const alreadyCreated = createdActionItemIds?.has(actionId);
+                        return (
+                          <button
+                            type="button"
+                            disabled={alreadyCreated}
+                            onClick={() => onCreateTaskFromActionItem(item, idx)}
+                            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                              alreadyCreated
+                                ? 'cursor-default bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200'
+                                : 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-100'
+                            }`}
+                          >
+                            <PlusSquare className="h-3.5 w-3.5" />
+                            {alreadyCreated ? 'Task Created' : 'Create Task'}
+                          </button>
+                        );
+                      })()}
                     </div>
                   </div>
                 ))}

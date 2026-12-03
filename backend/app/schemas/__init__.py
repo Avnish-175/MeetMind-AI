@@ -4,6 +4,12 @@ from app.schemas.auth import (
     UserRegisterRequest,
     UserResponse,
 )
+from app.schemas.calendar_event import (
+    CalendarEventCreate,
+    CalendarEventListResponse,
+    CalendarEventResponse,
+    CalendarEventUpdate,
+)
 from app.schemas.chat import (
     ChatMessageCreate,
     ChatMessageResponse,
@@ -13,6 +19,22 @@ from app.schemas.chat import (
     ConversationListResponse,
     ConversationResponse,
     ConversationUpdate,
+)
+from app.schemas.note import (
+    NoteCreate,
+    NoteListResponse,
+    NoteResponse,
+    NoteUpdate,
+)
+from app.schemas.task import (
+    SubtaskCreate,
+    SubtaskResponse,
+    SubtaskUpdate,
+    TaskCreate,
+    TaskListResponse,
+    TaskResponse,
+    TaskSummaryCounts,
+    TaskUpdate,
 )
 from app.schemas.meeting import (
     IndexingStartResponse,
@@ -74,4 +96,20 @@ __all__ = [
     "ConversationResponse",
     "ConversationDetailResponse",
     "ConversationListResponse",
+    "TaskCreate",
+    "TaskUpdate",
+    "TaskResponse",
+    "TaskListResponse",
+    "TaskSummaryCounts",
+    "SubtaskCreate",
+    "SubtaskUpdate",
+    "SubtaskResponse",
+    "CalendarEventCreate",
+    "CalendarEventUpdate",
+    "CalendarEventResponse",
+    "CalendarEventListResponse",
+    "NoteCreate",
+    "NoteUpdate",
+    "NoteResponse",
+    "NoteListResponse",
 ]

@@ -1,9 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
 import {
-  Bot,
-  Calendar,
-  CheckSquare,
-  FileText,
   Settings,
 } from 'lucide-react';
 import { MainLayout } from '../components/layout/MainLayout';
@@ -16,6 +12,9 @@ import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { MeetingsPage } from '../pages/meetings/MeetingsPage';
 import { MeetingDetailPage } from '../pages/meetings/MeetingDetailPage';
 import { ChatPage } from '../pages/chat/ChatPage';
+import { TasksPage } from '../pages/tasks/TasksPage';
+import { CalendarPage } from '../pages/calendar/CalendarPage';
+import { NotesPage } from '../pages/notes/NotesPage';
 
 export function AppRoutes() {
   return (
@@ -31,36 +30,9 @@ export function AppRoutes() {
         <Route path="/meetings" element={<MeetingsPage />} />
         <Route path="/meetings/:meetingId" element={<MeetingDetailPage />} />
         <Route path="/chat" element={<ChatPage />} />
-        <Route
-          path="/calendar"
-          element={
-            <PlaceholderPage
-              title="Calendar"
-              description="View upcoming scheduled meetings and sync local recording reminders."
-              icon={Calendar}
-            />
-          }
-        />
-        <Route
-          path="/tasks"
-          element={
-            <PlaceholderPage
-              title="Tasks"
-              description="Track and manage action items automatically extracted from your meetings."
-              icon={CheckSquare}
-            />
-          }
-        />
-        <Route
-          path="/notes"
-          element={
-            <PlaceholderPage
-              title="Notes"
-              description="Organize structured meeting summaries, key decisions, and personal notes."
-              icon={FileText}
-            />
-          }
-        />
+        <Route path="/calendar" element={<CalendarPage />} />
+        <Route path="/tasks" element={<TasksPage />} />
+        <Route path="/notes" element={<NotesPage />} />
         <Route
           path="/settings"
           element={
