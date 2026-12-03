@@ -6,8 +6,11 @@ import type {
   MeetingAnalysis,
   MeetingListResponse,
   MeetingTranscript,
+  MeetingVideoFramesResponse,
   StartAnalysisResponse,
   UploadMeetingPayload,
+  VideoFrameExtractionOptions,
+  VideoFrameExtractionStartResponse,
 } from '../types/meeting';
 
 export async function fetchMeetings(): Promise<MeetingListResponse> {
@@ -115,6 +118,37 @@ export async function startMeetingIndexing(
     `/api/v1/meetings/${meetingId}/index`
   );
   return response.data;
+}
+
+export async function fetchMeetingVideoFrames(
+  meetingId: number
+): Promise<MeetingVideoFramesResponse> {
+  const response = await api.get<MeetingVideoFramesResponse>(
+    `/api/v1/meetings/${meetingId}/frames`
+  );
+  return response.data;
+}
+
+export async function startVideoFrameExtraction(
+  meetingId: number,
+  options?: VideoFrameExtractionOptions
+): Promise<VideoFrameExtractionStartResponse> {
+  const response = await api.post<VideoFrameExtractionStartResponse>(
+    `/api/v1/meetings/${meetingId}/frames/extract`,
+    options ?? {}
+  );
+  return response.data;
+}
+
+export async function fetchVideoFrameImageBlobUrl(
+  meetingId: number,
+  frameId: number
+): Promise<string> {
+  const response = await api.get<Blob>(
+    `/api/v1/meetings/${meetingId}/frames/${frameId}/image`,
+    { responseType: 'blob' }
+  );
+  return URL.createObjectURL(response.data);
 }
 
 export function isRequestCanceled(error: unknown): boolean {

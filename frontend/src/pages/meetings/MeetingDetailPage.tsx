@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { DeleteMeetingModal } from '../../components/meetings/DeleteMeetingModal';
 import { MeetingAnalysisSection } from '../../components/meetings/MeetingAnalysisSection';
+import { VideoFramesSection } from '../../components/meetings/VideoFramesSection';
 import { CreateEventModal } from '../../components/calendar/CreateEventModal';
 import { CreateNoteModal } from '../../components/notes/CreateNoteModal';
 import { CreateTaskModal } from '../../components/tasks/CreateTaskModal';
@@ -50,23 +51,29 @@ export function MeetingDetailPage() {
     selectedMeeting,
     transcript,
     analysis,
+    videoFramesData,
     isLoadingDetail,
     isLoadingTranscript,
     isLoadingAnalysis,
+    isLoadingVideoFrames,
     isStartingTranscription,
     isStartingAnalysis,
     isStartingIndexing,
+    isStartingFrameExtraction,
     isDeletingId,
     detailError,
     transcriptError,
     analysisError,
     indexingError,
+    videoFramesError,
     loadMeetingById,
     loadTranscript,
     loadAnalysis,
+    loadVideoFrames,
     triggerTranscription,
     triggerAnalysis,
     triggerIndexing,
+    triggerFrameExtraction,
     removeMeeting,
     clearSelectedMeeting,
   } = useMeetingStore();
@@ -159,6 +166,42 @@ export function MeetingDetailPage() {
     selectedMeeting?.processing_status,
     loadMeetingById,
     loadTranscript,
+  ]);
+
+  // Load extracted video frames for video meetings
+  useEffect(() => {
+    if (!isValidId || selectedMeeting?.media_type !== 'video') {
+      return;
+    }
+    void loadVideoFrames(numericId);
+  }, [isValidId, numericId, selectedMeeting?.media_type, loadVideoFrames]);
+
+  // Poll video frame extraction status while pending or processing
+  useEffect(() => {
+    const videoStatus = selectedMeeting?.video_processing_status;
+    if (
+      !isValidId ||
+      selectedMeeting?.media_type !== 'video' ||
+      (videoStatus !== 'pending' && videoStatus !== 'processing')
+    ) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      void loadMeetingById(numericId, true);
+      void loadVideoFrames(numericId, true);
+    }, POLL_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [
+    isValidId,
+    numericId,
+    selectedMeeting?.media_type,
+    selectedMeeting?.video_processing_status,
+    loadMeetingById,
+    loadVideoFrames,
   ]);
 
   const handleJumpToSegment = useCallback((segmentId: number) => {
@@ -524,6 +567,16 @@ export function MeetingDetailPage() {
             reminder_minutes: 15,
           });
         }}
+      />
+
+      {/* Video Frame Extraction Section (Video Meetings Only) */}
+      <VideoFramesSection
+        meeting={selectedMeeting}
+        videoFramesData={videoFramesData}
+        isLoading={isLoadingVideoFrames}
+        isStarting={isStartingFrameExtraction}
+        error={videoFramesError}
+        onTriggerExtraction={() => void triggerFrameExtraction(selectedMeeting.id)}
       />
 
       {/* Timestamped Transcript Section */}

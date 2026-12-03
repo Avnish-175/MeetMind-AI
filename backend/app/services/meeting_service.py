@@ -9,7 +9,11 @@ from app.database.session import SessionLocal
 from app.models.meeting import Meeting
 from app.models.transcript import MeetingTranscript
 from app.schemas.meeting import MeetingCreateMetadata
-from app.services.media_service import MediaProcessingError, extract_normalized_audio
+from app.services.media_service import (
+    MediaProcessingError,
+    delete_meeting_frames_dir,
+    extract_normalized_audio,
+)
 from app.services.storage_service import delete_stored_file, save_upload_file
 from app.services.transcription_service import TranscriptionError, transcribe_audio
 
@@ -103,6 +107,7 @@ def delete_user_meeting(db: Session, meeting_id: int, user_id: int) -> None:
         ) from exc
 
     delete_stored_file(storage_path)
+    delete_meeting_frames_dir(meeting_id)
 
 
 def start_meeting_transcription(db: Session, meeting_id: int, user_id: int) -> Meeting:

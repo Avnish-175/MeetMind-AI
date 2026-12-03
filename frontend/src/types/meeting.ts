@@ -16,6 +16,14 @@ export type EmbeddingStatus =
   | 'failed'
   | (string & {});
 
+export type VideoProcessingStatus =
+  | 'not_started'
+  | 'pending'
+  | 'processing'
+  | 'completed'
+  | 'failed'
+  | (string & {});
+
 export interface Meeting {
   id: number;
   user_id: number;
@@ -31,6 +39,9 @@ export interface Meeting {
   embedding_status?: EmbeddingStatus;
   embedding_error?: string | null;
   indexed_at?: string | null;
+  video_processing_status?: VideoProcessingStatus;
+  video_processing_error?: string | null;
+  frames_extracted_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -167,4 +178,34 @@ export interface StartAnalysisResponse {
   meeting_id: number;
   status: AnalysisStatus;
   message: string;
+}
+
+export interface VideoFrame {
+  id: number;
+  meeting_id: number;
+  frame_index: number;
+  timestamp_seconds: number;
+  image_path: string;
+  extraction_status: string;
+  created_at: string;
+}
+
+export interface MeetingVideoFramesResponse {
+  meeting_id: number;
+  video_processing_status: VideoProcessingStatus;
+  video_processing_error?: string | null;
+  frames_extracted_at?: string | null;
+  frames: VideoFrame[];
+  total: number;
+}
+
+export interface VideoFrameExtractionStartResponse {
+  meeting_id: number;
+  video_processing_status: VideoProcessingStatus;
+  message: string;
+}
+
+export interface VideoFrameExtractionOptions {
+  interval_seconds?: number;
+  max_frames?: number;
 }

@@ -1,7 +1,8 @@
 import logging
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, Form, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import get_current_user
@@ -14,7 +15,11 @@ from app.schemas.meeting import (
     IndexingStatusResponse,
     MeetingListResponse,
     MeetingResponse,
+    MeetingVideoFramesResponse,
     TranscriptionStartResponse,
+    VideoFrameExtractionRequest,
+    VideoFrameExtractionStartResponse,
+    VideoFrameResponse,
 )
 from app.schemas.meeting_analysis import MeetingAnalysisResponse
 from app.schemas.transcript import MeetingTranscriptResponse
@@ -36,6 +41,12 @@ from app.services.meeting_service import (
     list_user_meetings,
     process_meeting_transcription_task,
     start_meeting_transcription,
+)
+from app.services.video_frame_service import (
+    get_meeting_video_frame_file,
+    list_meeting_video_frames,
+    process_video_frame_extraction_task,
+    start_video_frame_extraction,
 )
 
 router = APIRouter(prefix="/api/v1/meetings", tags=["Meetings"])
@@ -246,3 +257,87 @@ def get_meeting_index_status(
         meeting_id=meeting_id,
         user_id=current_user.id,
     )
+
+
+@router.post(
+    "/{meeting_id}/frames/extract",
+    response_model=VideoFrameExtractionStartResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def extract_meeting_frames(
+    meeting_id: int,
+    background_tasks: BackgroundTasks,
+    payload: VideoFrameExtractionRequest | None = Body(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> VideoFrameExtractionStartResponse:
+    """Start background FFmpeg frame extraction for an uploaded video meeting."""
+    meeting = start_video_frame_extraction(
+        db=db,
+        meeting_id=meeting_id,
+        user_id=current_user.id,
+    )
+    interval_seconds = payload.interval_seconds if payload else None
+    max_frames = payload.max_frames if payload else None
+    background_tasks.add_task(
+        process_video_frame_extraction_task,
+        meeting.id,
+        interval_seconds,
+        max_frames,
+    )
+    logger.info(
+        "Enqueued background video frame extraction for meeting ID=%d (requested by user ID=%d)",
+        meeting.id,
+        current_user.id,
+    )
+    return VideoFrameExtractionStartResponse(
+        meeting_id=meeting.id,
+        video_processing_status=meeting.video_processing_status,
+        message="Video frame extraction started.",
+    )
+
+
+@router.get(
+    "/{meeting_id}/frames",
+    response_model=MeetingVideoFramesResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_meeting_frames(
+    meeting_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MeetingVideoFramesResponse:
+    """Retrieve video processing status and extracted frame metadata for a meeting."""
+    meeting, frames = list_meeting_video_frames(
+        db=db,
+        meeting_id=meeting_id,
+        user_id=current_user.id,
+    )
+    return MeetingVideoFramesResponse(
+        meeting_id=meeting.id,
+        video_processing_status=meeting.video_processing_status,
+        video_processing_error=meeting.video_processing_error,
+        frames_extracted_at=meeting.frames_extracted_at,
+        frames=[VideoFrameResponse.model_validate(f) for f in frames],
+        total=len(frames),
+    )
+
+
+@router.get(
+    "/{meeting_id}/frames/{frame_id}/image",
+    status_code=status.HTTP_200_OK,
+)
+def get_meeting_frame_image(
+    meeting_id: int,
+    frame_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    """Serve an extracted video frame image belonging to the authenticated user."""
+    frame_path = get_meeting_video_frame_file(
+        db=db,
+        meeting_id=meeting_id,
+        frame_id=frame_id,
+        user_id=current_user.id,
+    )
+    return FileResponse(path=frame_path, media_type="image/jpeg")

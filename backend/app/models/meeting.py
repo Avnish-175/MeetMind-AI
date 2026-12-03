@@ -9,6 +9,7 @@ from app.database.base import Base
 if TYPE_CHECKING:
     from app.models.calendar_event import CalendarEvent
     from app.models.meeting_analysis import MeetingAnalysis
+    from app.models.meeting_video_frame import MeetingVideoFrame
     from app.models.note import Note
     from app.models.task import Task
     from app.models.transcript import MeetingTranscript
@@ -51,6 +52,17 @@ class Meeting(Base):
         DateTime(timezone=True),
         nullable=True,
     )
+    video_processing_status: Mapped[str] = mapped_column(
+        String(32),
+        default="not_started",
+        server_default="not_started",
+        nullable=False,
+    )
+    video_processing_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    frames_extracted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -77,3 +89,8 @@ class Meeting(Base):
     tasks: Mapped[list["Task"]] = relationship(back_populates="meeting")
     calendar_events: Mapped[list["CalendarEvent"]] = relationship(back_populates="meeting")
     notes: Mapped[list["Note"]] = relationship(back_populates="meeting")
+    video_frames: Mapped[list["MeetingVideoFrame"]] = relationship(
+        back_populates="meeting",
+        cascade="all, delete-orphan",
+        order_by="MeetingVideoFrame.frame_index",
+    )

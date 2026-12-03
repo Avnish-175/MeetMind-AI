@@ -15,8 +15,12 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     UPLOAD_DIR: str = str(PROJECT_ROOT / "storage" / "uploads")
+    VIDEO_FRAMES_DIR: str = str(PROJECT_ROOT / "storage" / "frames")
+    VIDEO_FRAME_INTERVAL_SECONDS: float = 10.0
+    VIDEO_MAX_FRAMES: int = 30
     MAX_UPLOAD_SIZE_MB: int = 200
     FFMPEG_PATH: str = "ffmpeg"
+    FFPROBE_PATH: str = "ffprobe"
     WHISPER_MODEL_SIZE: str = "small"
     WHISPER_DEVICE: str = "cpu"
     WHISPER_COMPUTE_TYPE: str = "int8"

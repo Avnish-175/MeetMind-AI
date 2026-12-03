@@ -46,6 +46,9 @@ class MeetingResponse(BaseModel):
     embedding_status: str = "not_indexed"
     embedding_error: str | None = None
     indexed_at: datetime | None = None
+    video_processing_status: str = "not_started"
+    video_processing_error: str | None = None
+    frames_extracted_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -81,3 +84,43 @@ class IndexingStatusResponse(BaseModel):
     embedding_error: str | None = None
     indexed_at: datetime | None = None
     chunk_count: int = 0
+
+
+class VideoFrameExtractionRequest(BaseModel):
+    """Optional configuration overrides for video frame extraction."""
+
+    interval_seconds: float | None = Field(default=None, gt=0, le=3600)
+    max_frames: int | None = Field(default=None, ge=1, le=200)
+
+
+class VideoFrameExtractionStartResponse(BaseModel):
+    """Response returned when a video frame extraction job is accepted."""
+
+    meeting_id: int
+    video_processing_status: str
+    message: str
+
+
+class VideoFrameResponse(BaseModel):
+    """Metadata for a single extracted video frame."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    meeting_id: int
+    frame_index: int
+    timestamp_seconds: float
+    image_path: str
+    extraction_status: str
+    created_at: datetime
+
+
+class MeetingVideoFramesResponse(BaseModel):
+    """Video processing status and extracted frames for a meeting."""
+
+    meeting_id: int
+    video_processing_status: str
+    video_processing_error: str | None = None
+    frames_extracted_at: datetime | None = None
+    frames: list[VideoFrameResponse]
+    total: int
