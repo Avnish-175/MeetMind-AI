@@ -270,8 +270,15 @@ def stage_write_tool(
     if tool is None or not tool.is_write:
         return False, f"Unknown or non-write tool: {tool_name}", None
 
+    normalized_args = dict(raw_args)
+    if tool_name == "create_task":
+        if normalized_args.get("meeting_id") in ("", None):
+            normalized_args["meeting_id"] = None
+        if normalized_args.get("priority") in (None, "", "Todo"):
+            normalized_args["priority"] = "Medium"
+
     try:
-        validated = tool.args_schema.model_validate(raw_args)
+        validated = tool.args_schema.model_validate(normalized_args)
     except ValidationError as exc:
         return False, f"Invalid arguments for {tool_name}: {exc}", None
 

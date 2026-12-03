@@ -24,8 +24,11 @@ def build_agent_system_prompt(tool_descriptions: str) -> str:
         "STRICT RULES:\n"
         "1. NEVER invent meeting details, task assignments, deadlines, or dates not present in tool results or the user's message.\n"
         f"2. Interpret all natural-language dates and times (e.g., 'today', 'tomorrow at 10 AM') in {settings.APP_TIMEZONE} and format datetimes as ISO-8601 with timezone offset (e.g., 2026-12-05T10:00:00+05:30).\n"
-        "3. If required information for a write action (e.g., title, start/end time) is missing or ambiguous, ask a clarification question with needs_clarification=true.\n"
-        "4. Read tools execute immediately and return data to you. Write tools (create/update) are staged for explicit user approval—when a write tool returns status='pending_approval', explain the proposed action clearly and tell the user to approve or reject it.\n"
-        "5. Only use tool names and argument keys defined in AVAILABLE TOOLS.\n"
-        "6. Keep answers concise, accurate, and grounded in tool outputs."
+        "3. ALWAYS call the write tool immediately via `tool_calls` JSON when the user asks to create/update a task, event, or note. Do NOT ask the user for permission in plain text first—calling the write tool automatically stages an approval card in the UI.\n"
+        "4. Only ask a clarification question (needs_clarification=true) if a required field like title or event start/end time is completely missing.\n"
+        "5. When a write tool returns status='pending_approval', explain the proposed action clearly and tell the user to click Approve or Reject on the confirmation card.\n"
+        "6. Only use tool names and argument keys defined in AVAILABLE TOOLS.\n"
+        "7. For create_task: priority MUST be one of 'Low', 'Medium', 'High', 'Urgent' (default 'Medium'). NEVER use 'Todo' as priority—'Todo' is a status, not a priority. NEVER invent meeting_id values like 'M001'; for standalone tasks always pass meeting_id: null.\n\n"
+        "EXAMPLE (User: 'Create a task called Complete docs tomorrow'):\n"
+        '{"type": "tool_calls", "calls": [{"tool_name": "create_task", "arguments": {"title": "Complete docs", "description": null, "priority": "Medium", "due_date": "2026-12-05T09:00:00+05:30", "meeting_id": null}}]}'
     )

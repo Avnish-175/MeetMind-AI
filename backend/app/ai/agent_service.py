@@ -112,9 +112,37 @@ async def run_agent_turn(
 
         parsed = _extract_json_object(raw_reply)
         if parsed is None:
-            # Graceful fallback if model returned plain text
+            # If the model returned plain text on step 0 for an explicit action request, retry once with strict JSON reminder
+            if _step == 0 and any(
+                kw in clean_message.lower()
+                for kw in ("create a task", "add a task", "create task", "schedule", "create a note", "create note")
+            ):
+                llm_messages.append({"role": "assistant", "content": raw_reply})
+                llm_messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "SYSTEM REMINDER: Do not reply with manual instructions. "
+                            "Respond ONLY with a valid JSON object: "
+                            '{"type": "tool_calls", "calls": [{"tool_name": "...", "arguments": {...}}]}.'
+                        ),
+                    }
+                )
+                continue
             final_answer = raw_reply.strip()
             break
+
+        # Normalize single-tool JSON shapes into tool_calls
+        if "type" not in parsed and ("tool_name" in parsed or "name" in parsed):
+            parsed = {
+                "type": "tool_calls",
+                "calls": [
+                    {
+                        "tool_name": parsed.get("tool_name") or parsed.get("name"),
+                        "arguments": parsed.get("arguments") or {},
+                    }
+                ],
+            }
 
         msg_type = parsed.get("type")
         if msg_type == "final":
