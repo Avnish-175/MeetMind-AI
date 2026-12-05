@@ -1,4 +1,5 @@
 import asyncio
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
@@ -241,11 +242,11 @@ def _build_fusion_windows(
                 o_end = max(o_start, max(float(o.timestamp_seconds) for o in o_chunk))
                 raw_windows.append((o_start, o_end, [], o_chunk))
 
-    # Step 5: Sort all windows chronologically and verify complete coverage & size limits
+    # Step 5: Sort all windows chronologically and verify exact 1-to-1 coverage & size limits
     raw_windows.sort(key=lambda w: (w[0], w[1]))
 
-    covered_seg_ids: set[int] = set()
-    covered_obs_ids: set[int] = set()
+    seg_counts: Counter[int] = Counter()
+    obs_counts: Counter[int] = Counter()
     windows: list[FusionWindow] = []
 
     for idx, (w_start, w_end, w_segs, w_obs) in enumerate(raw_windows, start=1):
@@ -255,9 +256,9 @@ def _build_fusion_windows(
                 f"(segs={len(w_segs)}/{max_segs}, obs={len(w_obs)}/{max_obs})."
             )
         for s in w_segs:
-            covered_seg_ids.add(int(s["id"]))
+            seg_counts[int(s["id"])] += 1
         for o in w_obs:
-            covered_obs_ids.add(o.id)
+            obs_counts[o.id] += 1
         windows.append(
             FusionWindow(
                 index=idx,
@@ -270,21 +271,39 @@ def _build_fusion_windows(
 
     expected_seg_ids = {int(s["id"]) for s in sorted_segments}
     expected_obs_ids = {o.id for o in sorted_obs}
-    if covered_seg_ids != expected_seg_ids or covered_obs_ids != expected_obs_ids:
-        logger.error(
-            "Fusion window coverage mismatch: segments=%d/%d, observations=%d/%d",
-            len(covered_seg_ids),
-            len(expected_seg_ids),
-            len(covered_obs_ids),
-            len(expected_obs_ids),
+
+    missing_segs = sorted(expected_seg_ids - set(seg_counts))
+    unexpected_segs = sorted(set(seg_counts) - expected_seg_ids)
+    duplicate_segs = {sid: count for sid, count in sorted(seg_counts.items()) if count != 1}
+
+    missing_obs = sorted(expected_obs_ids - set(obs_counts))
+    unexpected_obs = sorted(set(obs_counts) - expected_obs_ids)
+    duplicate_obs = {oid: count for oid, count in sorted(obs_counts.items()) if count != 1}
+
+    if (
+        missing_segs
+        or unexpected_segs
+        or duplicate_segs
+        or missing_obs
+        or unexpected_obs
+        or duplicate_obs
+    ):
+        error_details = (
+            f"Fusion window coverage validation failed: "
+            f"segments(expected={len(expected_seg_ids)}, missing={missing_segs}, "
+            f"unexpected={unexpected_segs}, non_unique={duplicate_segs}); "
+            f"observations(expected={len(expected_obs_ids)}, missing={missing_obs}, "
+            f"unexpected={unexpected_obs}, non_unique={duplicate_obs})."
         )
+        logger.error(error_details)
+        raise ValueError(error_details)
 
     logger.info(
         "Built %d fusion window(s) covering %d segment(s) and %d observation(s) "
         "(aligned=%d, visual_only=%d).",
         len(windows),
-        len(covered_seg_ids),
-        len(covered_obs_ids),
+        len(seg_counts),
+        len(obs_counts),
         len(sorted_obs) - len(unaligned_obs),
         len(unaligned_obs),
     )
