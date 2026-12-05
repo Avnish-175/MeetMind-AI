@@ -24,6 +24,14 @@ export type VideoProcessingStatus =
   | 'failed'
   | (string & {});
 
+export type VisualAnalysisStatus =
+  | 'not_started'
+  | 'pending'
+  | 'processing'
+  | 'completed'
+  | 'failed'
+  | (string & {});
+
 export interface Meeting {
   id: number;
   user_id: number;
@@ -42,6 +50,11 @@ export interface Meeting {
   video_processing_status?: VideoProcessingStatus;
   video_processing_error?: string | null;
   frames_extracted_at?: string | null;
+  visual_analysis_status?: VisualAnalysisStatus;
+  visual_analysis_error?: string | null;
+  visual_frames_total?: number;
+  visual_frames_processed?: number;
+  visual_analyzed_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -208,4 +221,43 @@ export interface VideoFrameExtractionStartResponse {
 export interface VideoFrameExtractionOptions {
   interval_seconds?: number;
   max_frames?: number;
+}
+
+export interface VisualDetails {
+  content_type?: string;
+  visible_elements?: string[];
+  uncertain_interpretations?: string[];
+  skipped_reason?: string;
+  model_name?: string;
+  structured_parse?: boolean;
+  error?: string;
+}
+
+export interface VisualObservation {
+  id: number;
+  meeting_id: number;
+  source_frame_id: number;
+  timestamp_seconds: number;
+  observation: string;
+  visual_details: VisualDetails | null;
+  analysis_status: 'completed' | 'skipped_duplicate' | 'failed' | (string & {});
+  created_at: string;
+}
+
+export interface MeetingVisualAnalysisResponse {
+  meeting_id: number;
+  visual_analysis_status: VisualAnalysisStatus;
+  visual_analysis_error?: string | null;
+  visual_frames_total: number;
+  visual_frames_processed: number;
+  visual_analyzed_at?: string | null;
+  observations: VisualObservation[];
+  total: number;
+}
+
+export interface VisualAnalysisStartResponse {
+  meeting_id: number;
+  visual_analysis_status: VisualAnalysisStatus;
+  visual_frames_total: number;
+  message: string;
 }

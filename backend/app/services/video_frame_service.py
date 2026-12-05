@@ -12,6 +12,7 @@ from app.models.meeting import Meeting
 from app.models.meeting_video_frame import MeetingVideoFrame
 from app.services.media_service import (
     MediaProcessingError,
+    delete_meeting_frames_dir,
     extract_video_frames,
     resolve_stored_frame_path,
 )
@@ -88,6 +89,16 @@ def process_video_frame_extraction_task(
             interval_seconds=interval_seconds,
             max_frames=max_frames,
         )
+
+        # Re-verify meeting still exists in case it was deleted while FFmpeg ran
+        meeting = db.scalar(select(Meeting).where(Meeting.id == meeting_id))
+        if meeting is None:
+            logger.info(
+                "Meeting ID=%d was deleted during frame extraction; cleaning up extracted frames.",
+                meeting_id,
+            )
+            delete_meeting_frames_dir(meeting_id)
+            return
 
         # Replace existing frame metadata so repeated extractions do not duplicate rows
         db.execute(

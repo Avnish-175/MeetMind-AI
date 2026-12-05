@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -19,6 +19,7 @@ import {
 import { DeleteMeetingModal } from '../../components/meetings/DeleteMeetingModal';
 import { MeetingAnalysisSection } from '../../components/meetings/MeetingAnalysisSection';
 import { VideoFramesSection } from '../../components/meetings/VideoFramesSection';
+import { VisualUnderstandingSection } from '../../components/meetings/VisualUnderstandingSection';
 import { CreateEventModal } from '../../components/calendar/CreateEventModal';
 import { CreateNoteModal } from '../../components/notes/CreateNoteModal';
 import { CreateTaskModal } from '../../components/tasks/CreateTaskModal';
@@ -52,28 +53,34 @@ export function MeetingDetailPage() {
     transcript,
     analysis,
     videoFramesData,
+    visualAnalysisData,
     isLoadingDetail,
     isLoadingTranscript,
     isLoadingAnalysis,
     isLoadingVideoFrames,
+    isLoadingVisualAnalysis,
     isStartingTranscription,
     isStartingAnalysis,
     isStartingIndexing,
     isStartingFrameExtraction,
+    isStartingVisualAnalysis,
     isDeletingId,
     detailError,
     transcriptError,
     analysisError,
     indexingError,
     videoFramesError,
+    visualAnalysisError,
     loadMeetingById,
     loadTranscript,
     loadAnalysis,
     loadVideoFrames,
+    loadVisualAnalysis,
     triggerTranscription,
     triggerAnalysis,
     triggerIndexing,
     triggerFrameExtraction,
+    triggerVisualAnalysis,
     removeMeeting,
     clearSelectedMeeting,
   } = useMeetingStore();
@@ -93,6 +100,8 @@ export function MeetingDetailPage() {
   const [noteModalInitials, setNoteModalInitials] = useState<Partial<CreateNotePayload> | null>(null);
   const [eventModalInitials, setEventModalInitials] = useState<Partial<CreateCalendarEventPayload> | null>(null);
   const [integrationBanner, setIntegrationBanner] = useState<string | null>(null);
+  const wasExtractingFramesRef = useRef(false);
+  const wasAnalyzingVisualsRef = useRef(false);
 
   const numericId = meetingId ? Number(meetingId) : NaN;
   const isValidId = Number.isInteger(numericId) && numericId > 0;
@@ -170,31 +179,37 @@ export function MeetingDetailPage() {
 
   // Load extracted video frames for video meetings
   useEffect(() => {
+    wasExtractingFramesRef.current = false;
     if (!isValidId || selectedMeeting?.media_type !== 'video') {
       return;
     }
     void loadVideoFrames(numericId);
   }, [isValidId, numericId, selectedMeeting?.media_type, loadVideoFrames]);
 
-  // Poll video frame extraction status while pending or processing
+  // Poll video frame extraction status while pending or processing, and refresh once on completion
   useEffect(() => {
     const videoStatus = selectedMeeting?.video_processing_status;
-    if (
-      !isValidId ||
-      selectedMeeting?.media_type !== 'video' ||
-      (videoStatus !== 'pending' && videoStatus !== 'processing')
-    ) {
+    if (!isValidId || selectedMeeting?.media_type !== 'video') {
+      wasExtractingFramesRef.current = false;
       return;
     }
 
-    const intervalId = window.setInterval(() => {
-      void loadMeetingById(numericId, true);
-      void loadVideoFrames(numericId, true);
-    }, POLL_INTERVAL_MS);
+    if (videoStatus === 'pending' || videoStatus === 'processing') {
+      wasExtractingFramesRef.current = true;
+      const intervalId = window.setInterval(() => {
+        void loadMeetingById(numericId, true);
+        void loadVideoFrames(numericId, true);
+      }, POLL_INTERVAL_MS);
 
-    return () => {
-      window.clearInterval(intervalId);
-    };
+      return () => {
+        window.clearInterval(intervalId);
+      };
+    }
+
+    if (wasExtractingFramesRef.current && (videoStatus === 'completed' || videoStatus === 'failed')) {
+      wasExtractingFramesRef.current = false;
+      void loadVideoFrames(numericId, true);
+    }
   }, [
     isValidId,
     numericId,
@@ -202,6 +217,48 @@ export function MeetingDetailPage() {
     selectedMeeting?.video_processing_status,
     loadMeetingById,
     loadVideoFrames,
+  ]);
+
+  // Load visual analysis for video meetings
+  useEffect(() => {
+    wasAnalyzingVisualsRef.current = false;
+    if (!isValidId || selectedMeeting?.media_type !== 'video') {
+      return;
+    }
+    void loadVisualAnalysis(numericId);
+  }, [isValidId, numericId, selectedMeeting?.media_type, loadVisualAnalysis]);
+
+  // Poll visual analysis status while pending or processing, and refresh once on completion
+  useEffect(() => {
+    const visualStatus = selectedMeeting?.visual_analysis_status;
+    if (!isValidId || selectedMeeting?.media_type !== 'video') {
+      wasAnalyzingVisualsRef.current = false;
+      return;
+    }
+
+    if (visualStatus === 'pending' || visualStatus === 'processing') {
+      wasAnalyzingVisualsRef.current = true;
+      const intervalId = window.setInterval(() => {
+        void loadMeetingById(numericId, true);
+        void loadVisualAnalysis(numericId, true);
+      }, POLL_INTERVAL_MS);
+
+      return () => {
+        window.clearInterval(intervalId);
+      };
+    }
+
+    if (wasAnalyzingVisualsRef.current && (visualStatus === 'completed' || visualStatus === 'failed')) {
+      wasAnalyzingVisualsRef.current = false;
+      void loadVisualAnalysis(numericId, true);
+    }
+  }, [
+    isValidId,
+    numericId,
+    selectedMeeting?.media_type,
+    selectedMeeting?.visual_analysis_status,
+    loadMeetingById,
+    loadVisualAnalysis,
   ]);
 
   const handleJumpToSegment = useCallback((segmentId: number) => {
@@ -577,6 +634,21 @@ export function MeetingDetailPage() {
         isStarting={isStartingFrameExtraction}
         error={videoFramesError}
         onTriggerExtraction={() => void triggerFrameExtraction(selectedMeeting.id)}
+      />
+
+      {/* Visual Understanding Section (Video Meetings Only) */}
+      <VisualUnderstandingSection
+        meeting={selectedMeeting}
+        visualAnalysisData={visualAnalysisData}
+        hasExtractedFrames={
+          (videoFramesData?.frames?.length ?? 0) > 0 &&
+          (videoFramesData?.video_processing_status ?? selectedMeeting.video_processing_status) ===
+            'completed'
+        }
+        isLoading={isLoadingVisualAnalysis}
+        isStarting={isStartingVisualAnalysis}
+        error={visualAnalysisError}
+        onTriggerVisualAnalysis={() => void triggerVisualAnalysis(selectedMeeting.id)}
       />
 
       {/* Timestamped Transcript Section */}

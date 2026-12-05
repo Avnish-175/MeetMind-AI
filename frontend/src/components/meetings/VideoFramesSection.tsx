@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -28,6 +28,8 @@ interface VideoFramesSectionProps {
   error: string | null;
   onTriggerExtraction: () => void;
 }
+
+const EMPTY_FRAMES: VideoFrame[] = [];
 
 function getVideoStatusBadge(status: string) {
   switch (status) {
@@ -76,14 +78,18 @@ export function VideoFramesSection({
     videoFramesData?.video_processing_error ??
     meeting.video_processing_error ??
     null;
-  const frames: VideoFrame[] = videoFramesData?.frames ?? [];
+  const frames = useMemo(
+    () => videoFramesData?.frames ?? EMPTY_FRAMES,
+    [videoFramesData?.frames]
+  );
   const isExtracting = isStarting || status === 'pending' || status === 'processing';
   const badge = getVideoStatusBadge(status);
 
   // Fetch authenticated image blobs for extracted frames and revoke object URLs on cleanup
   useEffect(() => {
     if (frames.length === 0) {
-      setImageUrls({});
+      setImageUrls((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+      setLoadingImageIds((prev) => (prev.size === 0 ? prev : new Set()));
       return;
     }
 
@@ -98,6 +104,10 @@ export function VideoFramesSection({
         frames.map(async (frame) => {
           try {
             const url = await fetchVideoFrameImageBlobUrl(meeting.id, frame.id);
+            if (isCancelled) {
+              URL.revokeObjectURL(url);
+              return [frame.id, ''] as const;
+            }
             createdUrls.push(url);
             return [frame.id, url] as const;
           } catch {
@@ -163,7 +173,10 @@ export function VideoFramesSection({
       : null;
 
   return (
-    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+    <section
+      id="video-frames-section"
+      className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
+    >
       <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">

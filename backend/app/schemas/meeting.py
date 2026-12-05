@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -49,6 +49,11 @@ class MeetingResponse(BaseModel):
     video_processing_status: str = "not_started"
     video_processing_error: str | None = None
     frames_extracted_at: datetime | None = None
+    visual_analysis_status: str = "not_started"
+    visual_analysis_error: str | None = None
+    visual_frames_total: int = 0
+    visual_frames_processed: int = 0
+    visual_analyzed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -123,4 +128,41 @@ class MeetingVideoFramesResponse(BaseModel):
     video_processing_error: str | None = None
     frames_extracted_at: datetime | None = None
     frames: list[VideoFrameResponse]
+    total: int
+
+
+class VisualAnalysisStartResponse(BaseModel):
+    """Response returned when a visual analysis job is accepted."""
+
+    meeting_id: int
+    visual_analysis_status: str
+    visual_frames_total: int
+    message: str
+
+
+class VisualObservationResponse(BaseModel):
+    """Timestamped visual observation linked to its source video frame."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    meeting_id: int
+    source_frame_id: int
+    timestamp_seconds: float
+    observation: str
+    visual_details: dict[str, Any] | None = None
+    analysis_status: str
+    created_at: datetime
+
+
+class MeetingVisualAnalysisResponse(BaseModel):
+    """Visual analysis status, progress, and timestamped observations for a meeting."""
+
+    meeting_id: int
+    visual_analysis_status: str
+    visual_analysis_error: str | None = None
+    visual_frames_total: int = 0
+    visual_frames_processed: int = 0
+    visual_analyzed_at: datetime | None = None
+    observations: list[VisualObservationResponse]
     total: int

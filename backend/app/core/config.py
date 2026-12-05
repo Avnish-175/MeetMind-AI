@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     WHISPER_DOWNLOAD_ROOT: str | None = None
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "qwen2.5:1.5b"
+    OLLAMA_VISION_MODEL: str = "qwen2.5vl:3b"
+    VISION_MAX_IMAGE_DIMENSION: int = 1024
+    VISION_MAX_FRAMES_TO_ANALYZE: int = 20
+    VISION_REQUEST_TIMEOUT_SECONDS: float = 120.0
+    VISION_SIMILARITY_THRESHOLD: float = 0.96
     EMBEDDING_MODEL_NAME: str = "sentence-transformers/all-MiniLM-L6-v2"
     EMBEDDING_DIMENSION: int = 384
     EMBEDDING_DEVICE: str = "cpu"

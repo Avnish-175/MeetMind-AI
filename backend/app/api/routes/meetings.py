@@ -16,10 +16,13 @@ from app.schemas.meeting import (
     MeetingListResponse,
     MeetingResponse,
     MeetingVideoFramesResponse,
+    MeetingVisualAnalysisResponse,
     TranscriptionStartResponse,
     VideoFrameExtractionRequest,
     VideoFrameExtractionStartResponse,
     VideoFrameResponse,
+    VisualAnalysisStartResponse,
+    VisualObservationResponse,
 )
 from app.schemas.meeting_analysis import MeetingAnalysisResponse
 from app.schemas.transcript import MeetingTranscriptResponse
@@ -47,6 +50,12 @@ from app.services.video_frame_service import (
     list_meeting_video_frames,
     process_video_frame_extraction_task,
     start_video_frame_extraction,
+)
+from app.services.visual_analysis_service import (
+    get_meeting_visual_analysis,
+    get_meeting_visual_observation,
+    process_visual_analysis_task,
+    start_visual_analysis_job,
 )
 
 router = APIRouter(prefix="/api/v1/meetings", tags=["Meetings"])
@@ -341,3 +350,83 @@ def get_meeting_frame_image(
         user_id=current_user.id,
     )
     return FileResponse(path=frame_path, media_type="image/jpeg")
+
+
+@router.post(
+    "/{meeting_id}/visual-analysis",
+    response_model=VisualAnalysisStartResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def start_meeting_visual_analysis(
+    meeting_id: int,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> VisualAnalysisStartResponse:
+    """Start background local vision-language analysis of extracted meeting frames."""
+    meeting = start_visual_analysis_job(
+        db=db,
+        meeting_id=meeting_id,
+        user_id=current_user.id,
+    )
+    background_tasks.add_task(process_visual_analysis_task, meeting.id)
+    logger.info(
+        "Enqueued background visual analysis for meeting ID=%d (requested by user ID=%d)",
+        meeting.id,
+        current_user.id,
+    )
+    return VisualAnalysisStartResponse(
+        meeting_id=meeting.id,
+        visual_analysis_status=meeting.visual_analysis_status,
+        visual_frames_total=meeting.visual_frames_total,
+        message="Visual meeting analysis started.",
+    )
+
+
+@router.get(
+    "/{meeting_id}/visual-analysis",
+    response_model=MeetingVisualAnalysisResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_visual_analysis(
+    meeting_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MeetingVisualAnalysisResponse:
+    """Retrieve visual analysis status, progress, and timestamped observations."""
+    meeting, observations = get_meeting_visual_analysis(
+        db=db,
+        meeting_id=meeting_id,
+        user_id=current_user.id,
+    )
+    return MeetingVisualAnalysisResponse(
+        meeting_id=meeting.id,
+        visual_analysis_status=meeting.visual_analysis_status,
+        visual_analysis_error=meeting.visual_analysis_error,
+        visual_frames_total=meeting.visual_frames_total,
+        visual_frames_processed=meeting.visual_frames_processed,
+        visual_analyzed_at=meeting.visual_analyzed_at,
+        observations=[VisualObservationResponse.model_validate(o) for o in observations],
+        total=len(observations),
+    )
+
+
+@router.get(
+    "/{meeting_id}/visual-analysis/observations/{observation_id}",
+    response_model=VisualObservationResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_single_visual_observation(
+    meeting_id: int,
+    observation_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> VisualObservationResponse:
+    """Retrieve a single timestamped visual observation belonging to the authenticated user."""
+    obs = get_meeting_visual_observation(
+        db=db,
+        meeting_id=meeting_id,
+        observation_id=observation_id,
+        user_id=current_user.id,
+    )
+    return VisualObservationResponse.model_validate(obs)

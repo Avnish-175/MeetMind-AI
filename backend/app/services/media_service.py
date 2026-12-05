@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import uuid
 
 from app.core.config import PROJECT_ROOT, settings
 from app.services.storage_service import ALLOWED_MEDIA_FORMATS
@@ -395,33 +396,77 @@ def extract_video_frames(
                 "No video frames could be extracted from the uploaded file."
             )
 
-        # Replace existing frames in the meeting's dedicated directory
-        if meeting_dir.exists():
-            shutil.rmtree(meeting_dir, ignore_errors=True)
-        meeting_dir.mkdir(parents=True, exist_ok=True)
+        for generated_file in generated_files:
+            if not generated_file.is_file() or generated_file.stat().st_size == 0:
+                raise MediaProcessingError(
+                    f"Extracted frame '{generated_file.name}' is empty or invalid."
+                )
+
+        frames_root = meeting_dir.parent
+        staging_dir = Path(
+            tempfile.mkdtemp(prefix=f".staging_meeting_{meeting_id}_", dir=str(frames_root))
+        ).resolve()
+        if staging_dir.parent != frames_root:
+            shutil.rmtree(staging_dir, ignore_errors=True)
+            raise MediaProcessingError("Invalid staging directory for video frames.")
+
+        backup_dir = (
+            frames_root / f".backup_meeting_{meeting_id}_{uuid.uuid4().hex[:8]}"
+        ).resolve()
 
         extracted_frames: list[ExtractedFrameInfo] = []
         project_root_resolved = PROJECT_ROOT.resolve()
 
-        for idx, temp_file in enumerate(generated_files):
-            dest_file = (meeting_dir / f"frame_{idx + 1:04d}.jpg").resolve()
-            if dest_file.parent != meeting_dir:
-                raise MediaProcessingError("Invalid frame destination path.")
-            shutil.move(str(temp_file), str(dest_file))
+        try:
+            for idx, temp_file in enumerate(generated_files):
+                frame_filename = f"frame_{idx + 1:04d}.jpg"
+                staged_file = (staging_dir / frame_filename).resolve()
+                if staged_file.parent != staging_dir:
+                    raise MediaProcessingError("Invalid staged frame destination path.")
+                shutil.move(str(temp_file), str(staged_file))
+
+                final_file = (meeting_dir / frame_filename).resolve()
+                if final_file.parent != meeting_dir:
+                    raise MediaProcessingError("Invalid frame destination path.")
+
+                try:
+                    rel_path = final_file.relative_to(project_root_resolved).as_posix()
+                except ValueError:
+                    rel_path = str(final_file)
+
+                timestamp = round(idx * effective_interval, 2)
+                extracted_frames.append(
+                    ExtractedFrameInfo(
+                        frame_index=idx + 1,
+                        timestamp_seconds=timestamp,
+                        image_path=rel_path,
+                    )
+                )
+
+            had_existing = meeting_dir.exists()
+            if had_existing:
+                meeting_dir.rename(backup_dir)
 
             try:
-                rel_path = dest_file.relative_to(project_root_resolved).as_posix()
-            except ValueError:
-                rel_path = str(dest_file)
-
-            timestamp = round(idx * effective_interval, 2)
-            extracted_frames.append(
-                ExtractedFrameInfo(
-                    frame_index=idx + 1,
-                    timestamp_seconds=timestamp,
-                    image_path=rel_path,
-                )
-            )
+                staging_dir.rename(meeting_dir)
+            except Exception as exc:
+                if had_existing and backup_dir.exists() and not meeting_dir.exists():
+                    try:
+                        backup_dir.rename(meeting_dir)
+                    except OSError:
+                        logger.exception(
+                            "Failed to restore backup frames directory '%s' to '%s'",
+                            backup_dir,
+                            meeting_dir,
+                        )
+                raise MediaProcessingError(
+                    "Failed to atomically replace the video frames directory."
+                ) from exc
+        finally:
+            if backup_dir.exists():
+                shutil.rmtree(backup_dir, ignore_errors=True)
+            if staging_dir.exists():
+                shutil.rmtree(staging_dir, ignore_errors=True)
 
         logger.info(
             "Extracted %d frame(s) for meeting ID=%d into '%s'",

@@ -7,10 +7,12 @@ import type {
   MeetingListResponse,
   MeetingTranscript,
   MeetingVideoFramesResponse,
+  MeetingVisualAnalysisResponse,
   StartAnalysisResponse,
   UploadMeetingPayload,
   VideoFrameExtractionOptions,
   VideoFrameExtractionStartResponse,
+  VisualAnalysisStartResponse,
 } from '../types/meeting';
 
 export async function fetchMeetings(): Promise<MeetingListResponse> {
@@ -149,6 +151,24 @@ export async function fetchVideoFrameImageBlobUrl(
     { responseType: 'blob' }
   );
   return URL.createObjectURL(response.data);
+}
+
+export async function fetchMeetingVisualAnalysis(
+  meetingId: number
+): Promise<MeetingVisualAnalysisResponse> {
+  const response = await api.get<MeetingVisualAnalysisResponse>(
+    `/api/v1/meetings/${meetingId}/visual-analysis`
+  );
+  return response.data;
+}
+
+export async function startMeetingVisualAnalysis(
+  meetingId: number
+): Promise<VisualAnalysisStartResponse> {
+  const response = await api.post<VisualAnalysisStartResponse>(
+    `/api/v1/meetings/${meetingId}/visual-analysis`
+  );
+  return response.data;
 }
 
 export function isRequestCanceled(error: unknown): boolean {

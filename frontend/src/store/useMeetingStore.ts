@@ -6,10 +6,12 @@ import {
   fetchMeetingById,
   fetchMeetingTranscript,
   fetchMeetingVideoFrames,
+  fetchMeetingVisualAnalysis,
   fetchMeetings,
   startMeetingAnalysis,
   startMeetingIndexing,
   startMeetingTranscription,
+  startMeetingVisualAnalysis,
   startVideoFrameExtraction,
 } from '../services/meetingApi';
 import type {
@@ -17,6 +19,7 @@ import type {
   MeetingAnalysis,
   MeetingTranscript,
   MeetingVideoFramesResponse,
+  MeetingVisualAnalysisResponse,
   VideoFrameExtractionOptions,
 } from '../types/meeting';
 
@@ -27,15 +30,18 @@ interface MeetingState {
   transcript: MeetingTranscript | null;
   analysis: MeetingAnalysis | null;
   videoFramesData: MeetingVideoFramesResponse | null;
+  visualAnalysisData: MeetingVisualAnalysisResponse | null;
   isLoading: boolean;
   isLoadingDetail: boolean;
   isLoadingTranscript: boolean;
   isLoadingAnalysis: boolean;
   isLoadingVideoFrames: boolean;
+  isLoadingVisualAnalysis: boolean;
   isStartingTranscription: boolean;
   isStartingAnalysis: boolean;
   isStartingIndexing: boolean;
   isStartingFrameExtraction: boolean;
+  isStartingVisualAnalysis: boolean;
   isDeletingId: number | null;
   error: string | null;
   detailError: string | null;
@@ -43,11 +49,13 @@ interface MeetingState {
   analysisError: string | null;
   indexingError: string | null;
   videoFramesError: string | null;
+  visualAnalysisError: string | null;
   loadMeetings: () => Promise<void>;
   loadMeetingById: (meetingId: number, silent?: boolean) => Promise<void>;
   loadTranscript: (meetingId: number, silent?: boolean) => Promise<void>;
   loadAnalysis: (meetingId: number, silent?: boolean) => Promise<MeetingAnalysis | null>;
   loadVideoFrames: (meetingId: number, silent?: boolean) => Promise<void>;
+  loadVisualAnalysis: (meetingId: number, silent?: boolean) => Promise<void>;
   triggerTranscription: (meetingId: number) => Promise<void>;
   triggerAnalysis: (meetingId: number) => Promise<void>;
   triggerIndexing: (meetingId: number) => Promise<void>;
@@ -55,6 +63,7 @@ interface MeetingState {
     meetingId: number,
     options?: VideoFrameExtractionOptions
   ) => Promise<void>;
+  triggerVisualAnalysis: (meetingId: number) => Promise<void>;
   removeMeeting: (meetingId: number) => Promise<void>;
   clearSelectedMeeting: () => void;
   clearMeetings: () => void;
@@ -68,15 +77,18 @@ export const useMeetingStore = create<MeetingState>((set, get) => ({
   transcript: null,
   analysis: null,
   videoFramesData: null,
+  visualAnalysisData: null,
   isLoading: false,
   isLoadingDetail: false,
   isLoadingTranscript: false,
   isLoadingAnalysis: false,
   isLoadingVideoFrames: false,
+  isLoadingVisualAnalysis: false,
   isStartingTranscription: false,
   isStartingAnalysis: false,
   isStartingIndexing: false,
   isStartingFrameExtraction: false,
+  isStartingVisualAnalysis: false,
   isDeletingId: null,
   error: null,
   detailError: null,
@@ -84,6 +96,7 @@ export const useMeetingStore = create<MeetingState>((set, get) => ({
   analysisError: null,
   indexingError: null,
   videoFramesError: null,
+  visualAnalysisError: null,
 
   loadMeetings: async () => {
     set({ isLoading: true, error: null });
@@ -259,6 +272,49 @@ export const useMeetingStore = create<MeetingState>((set, get) => ({
     }
   },
 
+  loadVisualAnalysis: async (meetingId: number, silent = false) => {
+    if (!silent) {
+      set({ isLoadingVisualAnalysis: true, visualAnalysisError: null });
+    }
+    try {
+      const data = await fetchMeetingVisualAnalysis(meetingId);
+      set({
+        visualAnalysisData: data,
+        isLoadingVisualAnalysis: false,
+        visualAnalysisError: null,
+      });
+    } catch (err) {
+      set({
+        isLoadingVisualAnalysis: false,
+        visualAnalysisError: extractMeetingErrorMessage(
+          err,
+          'Failed to load visual meeting analysis.'
+        ),
+      });
+    }
+  },
+
+  triggerVisualAnalysis: async (meetingId: number) => {
+    if (get().isStartingVisualAnalysis) {
+      return;
+    }
+    set({ isStartingVisualAnalysis: true, visualAnalysisError: null });
+    try {
+      await startMeetingVisualAnalysis(meetingId);
+      await get().loadMeetingById(meetingId, true);
+      await get().loadVisualAnalysis(meetingId, true);
+      set({ isStartingVisualAnalysis: false });
+    } catch (err) {
+      set({
+        isStartingVisualAnalysis: false,
+        visualAnalysisError: extractMeetingErrorMessage(
+          err,
+          'Failed to start visual meeting analysis.'
+        ),
+      });
+    }
+  },
+
   removeMeeting: async (meetingId: number) => {
     set({ isDeletingId: meetingId, error: null });
     try {
@@ -282,13 +338,16 @@ export const useMeetingStore = create<MeetingState>((set, get) => ({
       transcript: null,
       analysis: null,
       videoFramesData: null,
+      visualAnalysisData: null,
       detailError: null,
       transcriptError: null,
       analysisError: null,
       videoFramesError: null,
+      visualAnalysisError: null,
       isStartingTranscription: false,
       isStartingAnalysis: false,
       isStartingFrameExtraction: false,
+      isStartingVisualAnalysis: false,
     }),
 
   clearMeetings: () =>
@@ -299,20 +358,24 @@ export const useMeetingStore = create<MeetingState>((set, get) => ({
       transcript: null,
       analysis: null,
       videoFramesData: null,
+      visualAnalysisData: null,
       isLoading: false,
       isLoadingDetail: false,
       isLoadingTranscript: false,
       isLoadingAnalysis: false,
       isLoadingVideoFrames: false,
+      isLoadingVisualAnalysis: false,
       isStartingTranscription: false,
       isStartingAnalysis: false,
       isStartingFrameExtraction: false,
+      isStartingVisualAnalysis: false,
       isDeletingId: null,
       error: null,
       detailError: null,
       transcriptError: null,
       analysisError: null,
       videoFramesError: null,
+      visualAnalysisError: null,
     }),
 
   clearError: () => set({ error: null }),
