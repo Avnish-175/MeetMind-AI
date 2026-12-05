@@ -1,7 +1,31 @@
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
+
+
+def _validate_strict_positive_int(value: Any) -> int:
+    """Reject booleans, strings, placeholders, floats, and null for integer IDs."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(
+            "Expected a positive integer ID (not a string, boolean, float, or placeholder)."
+        )
+    if value < 1:
+        raise ValueError("ID must be a positive integer >= 1.")
+    return value
+
+
+def _validate_optional_strict_positive_int(value: Any) -> int | None:
+    """Allow None, or a strict positive integer ID."""
+    if value is None:
+        return None
+    return _validate_strict_positive_int(value)
+
+
+StrictPositiveInt = Annotated[int, BeforeValidator(_validate_strict_positive_int)]
+OptionalStrictPositiveInt = Annotated[
+    int | None, BeforeValidator(_validate_optional_strict_positive_int)
+]
 
 
 # --- Meeting Tool Arguments ---
@@ -11,12 +35,12 @@ class SearchMeetingsArgs(BaseModel):
 
 
 class MeetingIdArgs(BaseModel):
-    meeting_id: int = Field(..., ge=1, description="ID of the user-owned meeting")
+    meeting_id: StrictPositiveInt = Field(..., description="Positive integer ID of the user-owned meeting")
 
 
 class SearchMeetingTranscriptsArgs(BaseModel):
     question: str = Field(..., min_length=1, description="Question or topic to search in transcripts")
-    meeting_id: int | None = Field(default=None, ge=1, description="Optional specific meeting ID")
+    meeting_id: OptionalStrictPositiveInt = Field(default=None, description="Optional positive integer meeting ID")
 
 
 # --- Task Tool Arguments ---
@@ -46,7 +70,7 @@ class CreateTaskArgs(BaseModel):
     priority: Literal["Low", "Medium", "High", "Urgent"] = "Medium"
     status: Literal["Todo", "In Progress", "Completed"] = "Todo"
     due_date: str | None = Field(default=None, description="ISO-8601 datetime string or null")
-    meeting_id: int | None = Field(default=None, ge=1)
+    meeting_id: OptionalStrictPositiveInt = Field(default=None)
 
 
 class UpdateTaskStatusArgs(BaseModel):
@@ -79,7 +103,7 @@ class CreateCalendarEventArgs(BaseModel):
     location: str | None = None
     event_type: Literal["General", "Meeting", "Task", "Reminder", "Personal", "Deadline"] = "General"
     reminder_minutes: int | None = Field(default=15, ge=0, le=43200)
-    meeting_id: int | None = Field(default=None, ge=1)
+    meeting_id: OptionalStrictPositiveInt = Field(default=None)
     task_id: int | None = Field(default=None, ge=1)
 
 
@@ -97,7 +121,7 @@ class UpdateCalendarEventArgs(BaseModel):
 class SearchNotesArgs(BaseModel):
     query: str = Field(default="", description="Search text for note title or content")
     note_type: Literal["Personal", "Meeting"] | None = None
-    meeting_id: int | None = Field(default=None, ge=1)
+    meeting_id: OptionalStrictPositiveInt = Field(default=None)
     limit: int = Field(default=10, ge=1, le=30)
 
 
@@ -109,7 +133,7 @@ class CreateNoteArgs(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
     content: str = Field(default="")
     note_type: Literal["Personal", "Meeting"] = "Personal"
-    meeting_id: int | None = Field(default=None, ge=1)
+    meeting_id: OptionalStrictPositiveInt = Field(default=None)
     is_pinned: bool = False
 
 

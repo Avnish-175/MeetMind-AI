@@ -89,7 +89,11 @@ async def execute_read_tool(
             if args.query.strip():
                 pattern = f"%{args.query.strip()}%"
                 q = q.filter(Meeting.title.ilike(pattern) | Meeting.description.ilike(pattern))
-            meetings = q.order_by(Meeting.created_at.desc()).limit(args.limit).all()
+            meetings = (
+                q.order_by(Meeting.created_at.desc(), Meeting.id.desc())
+                .limit(args.limit)
+                .all()
+            )
             data = [
                 {
                     "id": m.id,

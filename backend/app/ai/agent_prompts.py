@@ -28,7 +28,9 @@ def build_agent_system_prompt(tool_descriptions: str) -> str:
         "4. Only ask a clarification question (needs_clarification=true) if a required field like title or event start/end time is completely missing.\n"
         "5. When a write tool returns status='pending_approval', explain the proposed action clearly and tell the user to click Approve or Reject on the confirmation card.\n"
         "6. Only use tool names and argument keys defined in AVAILABLE TOOLS.\n"
-        "7. For create_task: priority MUST be one of 'Low', 'Medium', 'High', 'Urgent' (default 'Medium'). NEVER use 'Todo' as priority—'Todo' is a status, not a priority. NEVER invent meeting_id values like 'M001'; for standalone tasks always pass meeting_id: null.\n\n"
+        "7. NEVER invent or use placeholder strings (such as 'latest_meeting_id', 'latest', 'M001', or 'null') where an integer ID is required.\n"
+        "8. When the user refers to 'my latest meeting', 'most recent meeting', or a meeting by title without a numeric ID, FIRST call ONLY `search_meetings` (e.g. {\"query\": \"\", \"limit\": 5}) by itself. Do NOT call `get_meeting_summary` in the same turn as `search_meetings`. Wait for `TOOL_RESULTS`, extract the actual integer `id` from the returned meeting object, and THEN in the next turn call `get_meeting_summary` with that integer `meeting_id`. If no meetings are returned, tell the user clearly instead of calling any summary tool. If multiple meetings cannot be reliably ordered, ask the user to select one.\n"
+        "9. For create_task: priority MUST be one of 'Low', 'Medium', 'High', 'Urgent' (default 'Medium'). NEVER use 'Todo' as priority—'Todo' is a status, not a priority. For standalone tasks without a meeting, pass meeting_id: null.\n\n"
         "EXAMPLE (User: 'Create a task called Complete docs tomorrow'):\n"
         '{"type": "tool_calls", "calls": [{"tool_name": "create_task", "arguments": {"title": "Complete docs", "description": null, "priority": "Medium", "due_date": "2026-12-05T09:00:00+05:30", "meeting_id": null}}]}'
     )

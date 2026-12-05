@@ -27,7 +27,7 @@ from app.services.chat_service import create_conversation, get_user_conversation
 
 logger = logging.getLogger(__name__)
 
-_MAX_AGENT_STEPS = 4
+_MAX_AGENT_STEPS = 5
 
 
 def _extract_json_object(raw_text: str) -> dict[str, Any] | None:
@@ -96,6 +96,7 @@ async def run_agent_turn(
     pending_actions: list[PendingActionResponse] = []
     final_answer = ""
     needs_clarification = False
+    validation_retry_used = False
 
     for _step in range(_MAX_AGENT_STEPS):
         try:
@@ -107,7 +108,7 @@ async def run_agent_turn(
             logger.error("Agent LLM call failed for user %d: %s", user_id, exc)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=f"Local AI model unavailable: {exc}. Your message was saved.",
+                detail="Local AI model unavailable. Please ensure Ollama is running. Your message was saved.",
             )
 
         parsed = _extract_json_object(raw_reply)
@@ -233,10 +234,34 @@ async def run_agent_turn(
                     )
 
             llm_messages.append({"role": "assistant", "content": raw_reply})
+            has_validation_error = any(
+                item.get("status") == "error"
+                and str(item.get("summary") or item.get("error") or "").startswith(
+                    "Invalid arguments for "
+                )
+                for item in tool_results_for_llm
+            )
+            results_payload = "TOOL_RESULTS:\n" + json.dumps(tool_results_for_llm, default=str)
+            if has_validation_error:
+                if not validation_retry_used:
+                    validation_retry_used = True
+                    results_payload += (
+                        "\n\nSYSTEM CORRECTION: One or more tool calls failed argument validation. "
+                        "You have ONE retry: use the exact argument schema from AVAILABLE TOOLS, "
+                        "never pass placeholders like 'latest_meeting_id', 'latest', or 'null' for "
+                        "integer IDs. If `search_meetings` already returned meeting records above, "
+                        "extract the integer `id` field from those results and pass it as an integer; "
+                        "otherwise call ONLY `search_meetings` first."
+                    )
+                else:
+                    results_payload += (
+                        "\n\nSYSTEM NOTICE: Argument validation failed again. Do NOT retry the invalid "
+                        "tool call; respond with type='final' explaining what is missing or asking the user."
+                    )
             llm_messages.append(
                 {
                     "role": "user",
-                    "content": "TOOL_RESULTS:\n" + json.dumps(tool_results_for_llm, default=str),
+                    "content": results_payload,
                 }
             )
             continue
