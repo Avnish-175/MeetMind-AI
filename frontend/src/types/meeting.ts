@@ -32,6 +32,14 @@ export type VisualAnalysisStatus =
   | 'failed'
   | (string & {});
 
+export type MultimodalFusionStatus =
+  | 'not_started'
+  | 'pending'
+  | 'processing'
+  | 'completed'
+  | 'failed'
+  | (string & {});
+
 export interface Meeting {
   id: number;
   user_id: number;
@@ -55,6 +63,11 @@ export interface Meeting {
   visual_frames_total?: number;
   visual_frames_processed?: number;
   visual_analyzed_at?: string | null;
+  fusion_status?: MultimodalFusionStatus;
+  fusion_error?: string | null;
+  fusion_windows_total?: number;
+  fusion_windows_processed?: number;
+  fusion_completed_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -259,5 +272,50 @@ export interface VisualAnalysisStartResponse {
   meeting_id: number;
   visual_analysis_status: VisualAnalysisStatus;
   visual_frames_total: number;
+  message: string;
+}
+
+export interface MultimodalEvidenceSummary {
+  modality: 'both' | 'audio_only' | 'visual_only' | (string & {});
+  observed_facts?: string;
+  model_interpretation?: string;
+  audio_timestamps?: Array<{ segment_id: number; start: number; end: number }>;
+  visual_timestamps?: Array<{
+    observation_id: number;
+    source_frame_id: number;
+    timestamp: number;
+  }>;
+  source_frame_ids?: number[];
+  model_name?: string;
+}
+
+export interface MultimodalInsight {
+  id: number;
+  meeting_id: number;
+  timestamp_start: number;
+  timestamp_end: number;
+  insight: string;
+  category: string;
+  audio_segment_ids: number[];
+  visual_observation_ids: number[];
+  evidence_summary: MultimodalEvidenceSummary | null;
+  created_at: string;
+}
+
+export interface MeetingMultimodalFusionResponse {
+  meeting_id: number;
+  fusion_status: MultimodalFusionStatus;
+  fusion_error?: string | null;
+  fusion_windows_total: number;
+  fusion_windows_processed: number;
+  fusion_completed_at?: string | null;
+  insights: MultimodalInsight[];
+  total: number;
+}
+
+export interface MultimodalFusionStartResponse {
+  meeting_id: number;
+  fusion_status: MultimodalFusionStatus;
+  fusion_windows_total: number;
   message: string;
 }

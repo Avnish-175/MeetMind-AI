@@ -9,6 +9,7 @@ from app.database.base import Base
 if TYPE_CHECKING:
     from app.models.calendar_event import CalendarEvent
     from app.models.meeting_analysis import MeetingAnalysis
+    from app.models.meeting_multimodal_insight import MeetingMultimodalInsight
     from app.models.meeting_video_frame import MeetingVideoFrame
     from app.models.meeting_visual_observation import MeetingVisualObservation
     from app.models.note import Note
@@ -87,6 +88,29 @@ class Meeting(Base):
         DateTime(timezone=True),
         nullable=True,
     )
+    fusion_status: Mapped[str] = mapped_column(
+        String(32),
+        default="not_started",
+        server_default="not_started",
+        nullable=False,
+    )
+    fusion_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fusion_windows_total: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default="0",
+        nullable=False,
+    )
+    fusion_windows_processed: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default="0",
+        nullable=False,
+    )
+    fusion_completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -122,4 +146,9 @@ class Meeting(Base):
         back_populates="meeting",
         cascade="all, delete-orphan",
         order_by="MeetingVisualObservation.timestamp_seconds",
+    )
+    multimodal_insights: Mapped[list["MeetingMultimodalInsight"]] = relationship(
+        back_populates="meeting",
+        cascade="all, delete-orphan",
+        order_by="MeetingMultimodalInsight.timestamp_start",
     )

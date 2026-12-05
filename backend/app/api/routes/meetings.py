@@ -14,9 +14,12 @@ from app.schemas.meeting import (
     IndexingStartResponse,
     IndexingStatusResponse,
     MeetingListResponse,
+    MeetingMultimodalFusionResponse,
     MeetingResponse,
     MeetingVideoFramesResponse,
     MeetingVisualAnalysisResponse,
+    MultimodalFusionStartResponse,
+    MultimodalInsightResponse,
     TranscriptionStartResponse,
     VideoFrameExtractionRequest,
     VideoFrameExtractionStartResponse,
@@ -44,6 +47,12 @@ from app.services.meeting_service import (
     list_user_meetings,
     process_meeting_transcription_task,
     start_meeting_transcription,
+)
+from app.services.multimodal_fusion_service import (
+    get_meeting_multimodal_fusion,
+    get_meeting_multimodal_insight,
+    process_multimodal_fusion_task,
+    start_multimodal_fusion_job,
 )
 from app.services.video_frame_service import (
     get_meeting_video_frame_file,
@@ -430,3 +439,83 @@ def get_single_visual_observation(
         user_id=current_user.id,
     )
     return VisualObservationResponse.model_validate(obs)
+
+
+@router.post(
+    "/{meeting_id}/multimodal-fusion",
+    response_model=MultimodalFusionStartResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def start_meeting_multimodal_fusion(
+    meeting_id: int,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MultimodalFusionStartResponse:
+    """Start background chronological audio+video fusion for a meeting."""
+    meeting = start_multimodal_fusion_job(
+        db=db,
+        meeting_id=meeting_id,
+        user_id=current_user.id,
+    )
+    background_tasks.add_task(process_multimodal_fusion_task, meeting.id)
+    logger.info(
+        "Enqueued background multimodal fusion for meeting ID=%d (requested by user ID=%d)",
+        meeting.id,
+        current_user.id,
+    )
+    return MultimodalFusionStartResponse(
+        meeting_id=meeting.id,
+        fusion_status=meeting.fusion_status,
+        fusion_windows_total=meeting.fusion_windows_total,
+        message="Multimodal audio+video fusion started.",
+    )
+
+
+@router.get(
+    "/{meeting_id}/multimodal-fusion",
+    response_model=MeetingMultimodalFusionResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_multimodal_fusion(
+    meeting_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MeetingMultimodalFusionResponse:
+    """Retrieve multimodal fusion status, progress, and chronological fused insights."""
+    meeting, insights = get_meeting_multimodal_fusion(
+        db=db,
+        meeting_id=meeting_id,
+        user_id=current_user.id,
+    )
+    return MeetingMultimodalFusionResponse(
+        meeting_id=meeting.id,
+        fusion_status=meeting.fusion_status,
+        fusion_error=meeting.fusion_error,
+        fusion_windows_total=meeting.fusion_windows_total,
+        fusion_windows_processed=meeting.fusion_windows_processed,
+        fusion_completed_at=meeting.fusion_completed_at,
+        insights=[MultimodalInsightResponse.model_validate(i) for i in insights],
+        total=len(insights),
+    )
+
+
+@router.get(
+    "/{meeting_id}/multimodal-fusion/insights/{insight_id}",
+    response_model=MultimodalInsightResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_single_multimodal_insight(
+    meeting_id: int,
+    insight_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MultimodalInsightResponse:
+    """Retrieve a single multimodal insight belonging to the authenticated user."""
+    insight = get_meeting_multimodal_insight(
+        db=db,
+        meeting_id=meeting_id,
+        insight_id=insight_id,
+        user_id=current_user.id,
+    )
+    return MultimodalInsightResponse.model_validate(insight)

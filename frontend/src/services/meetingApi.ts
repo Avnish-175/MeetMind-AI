@@ -5,9 +5,11 @@ import type {
   Meeting,
   MeetingAnalysis,
   MeetingListResponse,
+  MeetingMultimodalFusionResponse,
   MeetingTranscript,
   MeetingVideoFramesResponse,
   MeetingVisualAnalysisResponse,
+  MultimodalFusionStartResponse,
   StartAnalysisResponse,
   UploadMeetingPayload,
   VideoFrameExtractionOptions,
@@ -167,6 +169,24 @@ export async function startMeetingVisualAnalysis(
 ): Promise<VisualAnalysisStartResponse> {
   const response = await api.post<VisualAnalysisStartResponse>(
     `/api/v1/meetings/${meetingId}/visual-analysis`
+  );
+  return response.data;
+}
+
+export async function fetchMeetingMultimodalFusion(
+  meetingId: number
+): Promise<MeetingMultimodalFusionResponse> {
+  const response = await api.get<MeetingMultimodalFusionResponse>(
+    `/api/v1/meetings/${meetingId}/multimodal-fusion`
+  );
+  return response.data;
+}
+
+export async function startMeetingMultimodalFusion(
+  meetingId: number
+): Promise<MultimodalFusionStartResponse> {
+  const response = await api.post<MultimodalFusionStartResponse>(
+    `/api/v1/meetings/${meetingId}/multimodal-fusion`
   );
   return response.data;
 }

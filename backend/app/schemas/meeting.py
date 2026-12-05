@@ -54,6 +54,11 @@ class MeetingResponse(BaseModel):
     visual_frames_total: int = 0
     visual_frames_processed: int = 0
     visual_analyzed_at: datetime | None = None
+    fusion_status: str = "not_started"
+    fusion_error: str | None = None
+    fusion_windows_total: int = 0
+    fusion_windows_processed: int = 0
+    fusion_completed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -165,4 +170,43 @@ class MeetingVisualAnalysisResponse(BaseModel):
     visual_frames_processed: int = 0
     visual_analyzed_at: datetime | None = None
     observations: list[VisualObservationResponse]
+    total: int
+
+
+class MultimodalFusionStartResponse(BaseModel):
+    """Response returned when a multimodal fusion job is accepted."""
+
+    meeting_id: int
+    fusion_status: str
+    fusion_windows_total: int
+    message: str
+
+
+class MultimodalInsightResponse(BaseModel):
+    """Chronological multimodal insight grounded in audio and/or visual evidence."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    meeting_id: int
+    timestamp_start: float
+    timestamp_end: float
+    insight: str
+    category: str
+    audio_segment_ids: list[int]
+    visual_observation_ids: list[int]
+    evidence_summary: dict[str, Any] | None = None
+    created_at: datetime
+
+
+class MeetingMultimodalFusionResponse(BaseModel):
+    """Multimodal fusion status, progress, and chronological fused insights."""
+
+    meeting_id: int
+    fusion_status: str
+    fusion_error: str | None = None
+    fusion_windows_total: int = 0
+    fusion_windows_processed: int = 0
+    fusion_completed_at: datetime | None = None
+    insights: list[MultimodalInsightResponse]
     total: int

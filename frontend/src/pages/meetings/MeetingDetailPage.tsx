@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { DeleteMeetingModal } from '../../components/meetings/DeleteMeetingModal';
 import { MeetingAnalysisSection } from '../../components/meetings/MeetingAnalysisSection';
+import { MultimodalUnderstandingSection } from '../../components/meetings/MultimodalUnderstandingSection';
 import { VideoFramesSection } from '../../components/meetings/VideoFramesSection';
 import { VisualUnderstandingSection } from '../../components/meetings/VisualUnderstandingSection';
 import { CreateEventModal } from '../../components/calendar/CreateEventModal';
@@ -54,16 +55,19 @@ export function MeetingDetailPage() {
     analysis,
     videoFramesData,
     visualAnalysisData,
+    multimodalFusionData,
     isLoadingDetail,
     isLoadingTranscript,
     isLoadingAnalysis,
     isLoadingVideoFrames,
     isLoadingVisualAnalysis,
+    isLoadingMultimodalFusion,
     isStartingTranscription,
     isStartingAnalysis,
     isStartingIndexing,
     isStartingFrameExtraction,
     isStartingVisualAnalysis,
+    isStartingMultimodalFusion,
     isDeletingId,
     detailError,
     transcriptError,
@@ -71,16 +75,19 @@ export function MeetingDetailPage() {
     indexingError,
     videoFramesError,
     visualAnalysisError,
+    multimodalFusionError,
     loadMeetingById,
     loadTranscript,
     loadAnalysis,
     loadVideoFrames,
     loadVisualAnalysis,
+    loadMultimodalFusion,
     triggerTranscription,
     triggerAnalysis,
     triggerIndexing,
     triggerFrameExtraction,
     triggerVisualAnalysis,
+    triggerMultimodalFusion,
     removeMeeting,
     clearSelectedMeeting,
   } = useMeetingStore();
@@ -102,6 +109,7 @@ export function MeetingDetailPage() {
   const [integrationBanner, setIntegrationBanner] = useState<string | null>(null);
   const wasExtractingFramesRef = useRef(false);
   const wasAnalyzingVisualsRef = useRef(false);
+  const wasFusingRef = useRef(false);
 
   const numericId = meetingId ? Number(meetingId) : NaN;
   const isValidId = Number.isInteger(numericId) && numericId > 0;
@@ -113,6 +121,7 @@ export function MeetingDetailPage() {
     void loadMeetingById(numericId);
     void loadTranscript(numericId);
     void loadAnalysis(numericId);
+    void loadMultimodalFusion(numericId);
     void fetchTasks({ meeting_id: numericId, limit: 200 })
       .then((res) => {
         const ids = new Set<string>();
@@ -133,6 +142,7 @@ export function MeetingDetailPage() {
     loadMeetingById,
     loadTranscript,
     loadAnalysis,
+    loadMultimodalFusion,
     clearSelectedMeeting,
   ]);
 
@@ -259,6 +269,38 @@ export function MeetingDetailPage() {
     selectedMeeting?.visual_analysis_status,
     loadMeetingById,
     loadVisualAnalysis,
+  ]);
+
+  // Poll multimodal fusion status while pending or processing, and refresh once on completion
+  useEffect(() => {
+    const fusionStatus = selectedMeeting?.fusion_status;
+    if (!isValidId) {
+      wasFusingRef.current = false;
+      return;
+    }
+
+    if (fusionStatus === 'pending' || fusionStatus === 'processing') {
+      wasFusingRef.current = true;
+      const intervalId = window.setInterval(() => {
+        void loadMeetingById(numericId, true);
+        void loadMultimodalFusion(numericId, true);
+      }, POLL_INTERVAL_MS);
+
+      return () => {
+        window.clearInterval(intervalId);
+      };
+    }
+
+    if (wasFusingRef.current && (fusionStatus === 'completed' || fusionStatus === 'failed')) {
+      wasFusingRef.current = false;
+      void loadMultimodalFusion(numericId, true);
+    }
+  }, [
+    isValidId,
+    numericId,
+    selectedMeeting?.fusion_status,
+    loadMeetingById,
+    loadMultimodalFusion,
   ]);
 
   const handleJumpToSegment = useCallback((segmentId: number) => {
@@ -649,6 +691,22 @@ export function MeetingDetailPage() {
         isStarting={isStartingVisualAnalysis}
         error={visualAnalysisError}
         onTriggerVisualAnalysis={() => void triggerVisualAnalysis(selectedMeeting.id)}
+      />
+
+      {/* Multimodal Understanding Section (Audio + Video Fusion) */}
+      <MultimodalUnderstandingSection
+        meeting={selectedMeeting}
+        fusionData={multimodalFusionData}
+        hasSourceData={
+          hasUsableTranscript ||
+          (visualAnalysisData?.observations?.some((o) => o.analysis_status === 'completed') ??
+            false)
+        }
+        isLoading={isLoadingMultimodalFusion}
+        isStarting={isStartingMultimodalFusion}
+        error={multimodalFusionError}
+        onTriggerFusion={() => void triggerMultimodalFusion(selectedMeeting.id)}
+        onJumpToSegment={handleJumpToSegment}
       />
 
       {/* Timestamped Transcript Section */}

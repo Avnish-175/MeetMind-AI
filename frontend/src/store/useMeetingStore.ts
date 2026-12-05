@@ -4,12 +4,14 @@ import {
   extractMeetingErrorMessage,
   fetchMeetingAnalysis,
   fetchMeetingById,
+  fetchMeetingMultimodalFusion,
   fetchMeetingTranscript,
   fetchMeetingVideoFrames,
   fetchMeetingVisualAnalysis,
   fetchMeetings,
   startMeetingAnalysis,
   startMeetingIndexing,
+  startMeetingMultimodalFusion,
   startMeetingTranscription,
   startMeetingVisualAnalysis,
   startVideoFrameExtraction,
@@ -17,6 +19,7 @@ import {
 import type {
   Meeting,
   MeetingAnalysis,
+  MeetingMultimodalFusionResponse,
   MeetingTranscript,
   MeetingVideoFramesResponse,
   MeetingVisualAnalysisResponse,
@@ -31,17 +34,20 @@ interface MeetingState {
   analysis: MeetingAnalysis | null;
   videoFramesData: MeetingVideoFramesResponse | null;
   visualAnalysisData: MeetingVisualAnalysisResponse | null;
+  multimodalFusionData: MeetingMultimodalFusionResponse | null;
   isLoading: boolean;
   isLoadingDetail: boolean;
   isLoadingTranscript: boolean;
   isLoadingAnalysis: boolean;
   isLoadingVideoFrames: boolean;
   isLoadingVisualAnalysis: boolean;
+  isLoadingMultimodalFusion: boolean;
   isStartingTranscription: boolean;
   isStartingAnalysis: boolean;
   isStartingIndexing: boolean;
   isStartingFrameExtraction: boolean;
   isStartingVisualAnalysis: boolean;
+  isStartingMultimodalFusion: boolean;
   isDeletingId: number | null;
   error: string | null;
   detailError: string | null;
@@ -50,12 +56,14 @@ interface MeetingState {
   indexingError: string | null;
   videoFramesError: string | null;
   visualAnalysisError: string | null;
+  multimodalFusionError: string | null;
   loadMeetings: () => Promise<void>;
   loadMeetingById: (meetingId: number, silent?: boolean) => Promise<void>;
   loadTranscript: (meetingId: number, silent?: boolean) => Promise<void>;
   loadAnalysis: (meetingId: number, silent?: boolean) => Promise<MeetingAnalysis | null>;
   loadVideoFrames: (meetingId: number, silent?: boolean) => Promise<void>;
   loadVisualAnalysis: (meetingId: number, silent?: boolean) => Promise<void>;
+  loadMultimodalFusion: (meetingId: number, silent?: boolean) => Promise<void>;
   triggerTranscription: (meetingId: number) => Promise<void>;
   triggerAnalysis: (meetingId: number) => Promise<void>;
   triggerIndexing: (meetingId: number) => Promise<void>;
@@ -64,6 +72,7 @@ interface MeetingState {
     options?: VideoFrameExtractionOptions
   ) => Promise<void>;
   triggerVisualAnalysis: (meetingId: number) => Promise<void>;
+  triggerMultimodalFusion: (meetingId: number) => Promise<void>;
   removeMeeting: (meetingId: number) => Promise<void>;
   clearSelectedMeeting: () => void;
   clearMeetings: () => void;
@@ -78,17 +87,20 @@ export const useMeetingStore = create<MeetingState>((set, get) => ({
   analysis: null,
   videoFramesData: null,
   visualAnalysisData: null,
+  multimodalFusionData: null,
   isLoading: false,
   isLoadingDetail: false,
   isLoadingTranscript: false,
   isLoadingAnalysis: false,
   isLoadingVideoFrames: false,
   isLoadingVisualAnalysis: false,
+  isLoadingMultimodalFusion: false,
   isStartingTranscription: false,
   isStartingAnalysis: false,
   isStartingIndexing: false,
   isStartingFrameExtraction: false,
   isStartingVisualAnalysis: false,
+  isStartingMultimodalFusion: false,
   isDeletingId: null,
   error: null,
   detailError: null,
@@ -97,6 +109,7 @@ export const useMeetingStore = create<MeetingState>((set, get) => ({
   indexingError: null,
   videoFramesError: null,
   visualAnalysisError: null,
+  multimodalFusionError: null,
 
   loadMeetings: async () => {
     set({ isLoading: true, error: null });
@@ -315,6 +328,49 @@ export const useMeetingStore = create<MeetingState>((set, get) => ({
     }
   },
 
+  loadMultimodalFusion: async (meetingId: number, silent = false) => {
+    if (!silent) {
+      set({ isLoadingMultimodalFusion: true, multimodalFusionError: null });
+    }
+    try {
+      const data = await fetchMeetingMultimodalFusion(meetingId);
+      set({
+        multimodalFusionData: data,
+        isLoadingMultimodalFusion: false,
+        multimodalFusionError: null,
+      });
+    } catch (err) {
+      set({
+        isLoadingMultimodalFusion: false,
+        multimodalFusionError: extractMeetingErrorMessage(
+          err,
+          'Failed to load multimodal understanding insights.'
+        ),
+      });
+    }
+  },
+
+  triggerMultimodalFusion: async (meetingId: number) => {
+    if (get().isStartingMultimodalFusion) {
+      return;
+    }
+    set({ isStartingMultimodalFusion: true, multimodalFusionError: null });
+    try {
+      await startMeetingMultimodalFusion(meetingId);
+      await get().loadMeetingById(meetingId, true);
+      await get().loadMultimodalFusion(meetingId, true);
+      set({ isStartingMultimodalFusion: false });
+    } catch (err) {
+      set({
+        isStartingMultimodalFusion: false,
+        multimodalFusionError: extractMeetingErrorMessage(
+          err,
+          'Failed to start multimodal audio+video fusion.'
+        ),
+      });
+    }
+  },
+
   removeMeeting: async (meetingId: number) => {
     set({ isDeletingId: meetingId, error: null });
     try {
@@ -339,15 +395,18 @@ export const useMeetingStore = create<MeetingState>((set, get) => ({
       analysis: null,
       videoFramesData: null,
       visualAnalysisData: null,
+      multimodalFusionData: null,
       detailError: null,
       transcriptError: null,
       analysisError: null,
       videoFramesError: null,
       visualAnalysisError: null,
+      multimodalFusionError: null,
       isStartingTranscription: false,
       isStartingAnalysis: false,
       isStartingFrameExtraction: false,
       isStartingVisualAnalysis: false,
+      isStartingMultimodalFusion: false,
     }),
 
   clearMeetings: () =>
@@ -359,16 +418,19 @@ export const useMeetingStore = create<MeetingState>((set, get) => ({
       analysis: null,
       videoFramesData: null,
       visualAnalysisData: null,
+      multimodalFusionData: null,
       isLoading: false,
       isLoadingDetail: false,
       isLoadingTranscript: false,
       isLoadingAnalysis: false,
       isLoadingVideoFrames: false,
       isLoadingVisualAnalysis: false,
+      isLoadingMultimodalFusion: false,
       isStartingTranscription: false,
       isStartingAnalysis: false,
       isStartingFrameExtraction: false,
       isStartingVisualAnalysis: false,
+      isStartingMultimodalFusion: false,
       isDeletingId: null,
       error: null,
       detailError: null,
@@ -376,6 +438,7 @@ export const useMeetingStore = create<MeetingState>((set, get) => ({
       analysisError: null,
       videoFramesError: null,
       visualAnalysisError: null,
+      multimodalFusionError: null,
     }),
 
   clearError: () => set({ error: null }),
