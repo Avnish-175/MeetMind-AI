@@ -19,6 +19,7 @@ from app.models.meeting import Meeting
 from app.models.meeting_multimodal_insight import MeetingMultimodalInsight
 from app.models.meeting_video_frame import MeetingVideoFrame
 from app.models.meeting_visual_observation import MeetingVisualObservation
+from app.models.transcript import MeetingTranscript
 from app.services.vector_store_service import VectorStoreError, search_similar_embeddings
 
 logger = logging.getLogger(__name__)
@@ -180,8 +181,72 @@ def _retrieve_multimodal_evidence(
     else:
         return []
 
+    target_meeting_ids = {ins.meeting_id for _, ins in selected}
+
+    # Preload valid transcript segment IDs per meeting
+    valid_seg_ids_by_meeting: dict[int, set[int]] = {}
+    transcripts = db.scalars(
+        select(MeetingTranscript).where(MeetingTranscript.meeting_id.in_(target_meeting_ids))
+    ).all()
+    for tr in transcripts:
+        seg_ids: set[int] = set()
+        if isinstance(tr.segments, list):
+            for seg in tr.segments:
+                if isinstance(seg, dict):
+                    raw_id = seg.get("id")
+                    if isinstance(raw_id, int) and not isinstance(raw_id, bool):
+                        seg_ids.add(raw_id)
+        valid_seg_ids_by_meeting[tr.meeting_id] = seg_ids
+
+    # Preload valid completed visual observations and their verified MeetingVideoFrame IDs
+    valid_obs_frame_by_meeting: dict[int, dict[int, int]] = {}
+    obs_rows = db.execute(
+        select(
+            MeetingVisualObservation.meeting_id,
+            MeetingVisualObservation.id,
+            MeetingVideoFrame.id,
+        )
+        .join(
+            MeetingVideoFrame,
+            (MeetingVideoFrame.id == MeetingVisualObservation.source_frame_id)
+            & (MeetingVideoFrame.meeting_id == MeetingVisualObservation.meeting_id)
+            & (MeetingVideoFrame.user_id == user_id),
+        )
+        .where(
+            MeetingVisualObservation.meeting_id.in_(target_meeting_ids),
+            MeetingVisualObservation.user_id == user_id,
+            MeetingVisualObservation.analysis_status == "completed",
+        )
+    ).all()
+    for m_id, obs_id, frame_id in obs_rows:
+        valid_obs_frame_by_meeting.setdefault(m_id, {})[obs_id] = frame_id
+
     results: list[dict[str, Any]] = []
     for score, ins in selected:
+        m_id = ins.meeting_id
+        allowed_segs = valid_seg_ids_by_meeting.get(m_id, set())
+        allowed_obs_frames = valid_obs_frame_by_meeting.get(m_id, {})
+
+        valid_audio_ids: list[int] = []
+        for raw_sid in ins.audio_segment_ids or []:
+            if isinstance(raw_sid, int) and not isinstance(raw_sid, bool):
+                if raw_sid in allowed_segs and raw_sid not in valid_audio_ids:
+                    valid_audio_ids.append(raw_sid)
+
+        valid_visual_ids: list[int] = []
+        valid_frame_ids: list[int] = []
+        for raw_oid in ins.visual_observation_ids or []:
+            if isinstance(raw_oid, int) and not isinstance(raw_oid, bool):
+                if raw_oid in allowed_obs_frames and raw_oid not in valid_visual_ids:
+                    valid_visual_ids.append(raw_oid)
+                    fid = allowed_obs_frames[raw_oid]
+                    if fid not in valid_frame_ids:
+                        valid_frame_ids.append(fid)
+
+        # Do not return ungrounded insights with no valid supporting evidence
+        if not valid_audio_ids and not valid_visual_ids:
+            continue
+
         summary = ins.evidence_summary or {}
         facts = str(summary.get("observed_facts") or "").strip()
         interp = str(summary.get("model_interpretation") or "").strip()
@@ -192,19 +257,16 @@ def _retrieve_multimodal_evidence(
             content_parts.append(f"Interpretation: {interp}")
         content = " | ".join(content_parts)
 
-        raw_frame_ids = summary.get("source_frame_ids") or []
-        valid_frame_ids = [int(fid) for fid in raw_frame_ids if isinstance(fid, int)]
-
         results.append(
             {
                 "evidence_type": "multimodal",
-                "meeting_id": ins.meeting_id,
+                "meeting_id": m_id,
                 "start_time": float(ins.timestamp_start),
                 "end_time": float(ins.timestamp_end),
                 "insight_id": ins.id,
                 "category": ins.category,
-                "audio_segment_ids": list(ins.audio_segment_ids or []),
-                "visual_observation_ids": list(ins.visual_observation_ids or []),
+                "audio_segment_ids": valid_audio_ids,
+                "visual_observation_ids": valid_visual_ids,
                 "source_frame_ids": valid_frame_ids,
                 "content": content,
                 "similarity_score": round(float(score), 4),
@@ -368,8 +430,54 @@ async def answer_meeting_question(
         item["meeting_title"] = title_map[m_id]
         combined_candidates.append(item)
 
-    # Sort chronologically and enforce total prompt context character budget
-    combined_candidates.sort(
+    # Prioritize by relevance within each modality and interleave across modalities
+    # so every modality has a fair opportunity under RAG_MAX_CONTEXT_CHARS.
+    buckets: dict[str, list[dict[str, Any]]] = {
+        "transcript": [],
+        "visual": [],
+        "multimodal": [],
+    }
+    for item in combined_candidates:
+        ev_type = item.get("evidence_type", "transcript")
+        buckets.setdefault(ev_type, []).append(item)
+
+    for bucket in buckets.values():
+        bucket.sort(
+            key=lambda c: (
+                -float(c.get("similarity_score") or 0.0),
+                c.get("meeting_id") or 0,
+                float(c["start_time"]) if c.get("start_time") is not None else 0.0,
+            )
+        )
+
+    prioritized_candidates: list[dict[str, Any]] = []
+    modality_order = ("transcript", "multimodal", "visual")
+    max_bucket_len = max((len(buckets[m]) for m in modality_order), default=0)
+    for idx in range(max_bucket_len):
+        for m_type in modality_order:
+            if idx < len(buckets[m_type]):
+                prioritized_candidates.append(buckets[m_type][idx])
+
+    max_chars = max(1000, int(settings.RAG_MAX_CONTEXT_CHARS))
+    total_chars = 0
+    selected_items: list[dict[str, Any]] = []
+
+    for item in prioritized_candidates:
+        content = str(item.get("content") or "").strip()
+        if not content:
+            continue
+        if selected_items and (total_chars + len(content) > max_chars):
+            # Skip oversized item and continue checking smaller eligible items
+            continue
+        if not selected_items and len(content) > max_chars:
+            item = {**item, "content": content[:max_chars]}
+            total_chars += max_chars
+        else:
+            total_chars += len(content)
+        selected_items.append(item)
+
+    # Sort retained evidence chronologically before building the prompt and citations
+    selected_items.sort(
         key=lambda c: (
             c.get("meeting_id") or 0,
             float(c["start_time"]) if c.get("start_time") is not None else 0.0,
@@ -377,16 +485,11 @@ async def answer_meeting_question(
         )
     )
 
-    max_chars = max(1000, int(settings.RAG_MAX_CONTEXT_CHARS))
-    total_chars = 0
     enriched_chunks: list[dict[str, Any]] = []
     citations: list[dict[str, Any]] = []
 
-    for item in combined_candidates:
+    for item in selected_items:
         content = str(item.get("content") or "").strip()
-        if enriched_chunks and (total_chars + len(content) > max_chars):
-            break
-        total_chars += len(content)
         enriched_chunks.append(item)
 
         excerpt = content[:260].strip()
