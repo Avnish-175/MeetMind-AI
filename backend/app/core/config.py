@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     RAG_CHUNK_OVERLAP: int = 150
     RAG_TOP_K: int = 5
     RAG_MIN_SIMILARITY: float = 0.25
+    RAG_VISUAL_TOP_K: int = 5
+    RAG_FUSION_TOP_K: int = 5
+    RAG_MAX_CONTEXT_CHARS: int = 10000
     APP_TIMEZONE: str = "Asia/Kolkata"
 
     model_config = SettingsConfigDict(

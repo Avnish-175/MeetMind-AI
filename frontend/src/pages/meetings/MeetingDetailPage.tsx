@@ -97,6 +97,8 @@ export function MeetingDetailPage() {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [highlightedSegmentId, setHighlightedSegmentId] = useState<number | null>(null);
+  const [requestedFrameId, setRequestedFrameId] = useState<number | null>(null);
+  const [highlightedInsightId, setHighlightedInsightId] = useState<number | null>(null);
 
   const { addTask } = useTaskStore();
   const { addNote } = useNoteStore();
@@ -344,6 +346,41 @@ export function MeetingDetailPage() {
       return () => window.clearTimeout(timer);
     }
   }, [searchParams, transcript?.segments, handleJumpToSegment]);
+
+  // Open frame viewer if ?frame=<id> is present
+  useEffect(() => {
+    const frameParam = searchParams.get('frame');
+    if (!frameParam) {
+      setRequestedFrameId(null);
+      return;
+    }
+    const frameId = Number(frameParam);
+    if (Number.isInteger(frameId) && frameId > 0) {
+      setRequestedFrameId(frameId);
+    }
+  }, [searchParams]);
+
+  // Highlight and scroll to cited multimodal insight if ?insight=<id> is present
+  useEffect(() => {
+    const insightParam = searchParams.get('insight');
+    if (!insightParam || !multimodalFusionData?.insights?.length) {
+      return;
+    }
+    const insightId = Number(insightParam);
+    if (Number.isInteger(insightId) && insightId > 0) {
+      const timer = window.setTimeout(() => {
+        const el = document.getElementById(`multimodal-insight-${insightId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setHighlightedInsightId(insightId);
+          window.setTimeout(() => {
+            setHighlightedInsightId((curr) => (curr === insightId ? null : curr));
+          }, 2500);
+        }
+      }, 150);
+      return () => window.clearTimeout(timer);
+    }
+  }, [searchParams, multimodalFusionData?.insights]);
 
   const handleConfirmDelete = async () => {
     if (!selectedMeeting) {
@@ -675,6 +712,7 @@ export function MeetingDetailPage() {
         isLoading={isLoadingVideoFrames}
         isStarting={isStartingFrameExtraction}
         error={videoFramesError}
+        requestedFrameId={requestedFrameId}
         onTriggerExtraction={() => void triggerFrameExtraction(selectedMeeting.id)}
       />
 
@@ -705,6 +743,7 @@ export function MeetingDetailPage() {
         isLoading={isLoadingMultimodalFusion}
         isStarting={isStartingMultimodalFusion}
         error={multimodalFusionError}
+        highlightedInsightId={highlightedInsightId}
         onTriggerFusion={() => void triggerMultimodalFusion(selectedMeeting.id)}
         onJumpToSegment={handleJumpToSegment}
       />

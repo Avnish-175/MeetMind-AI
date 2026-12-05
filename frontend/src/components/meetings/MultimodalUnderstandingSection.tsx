@@ -27,6 +27,7 @@ interface MultimodalUnderstandingSectionProps {
   isLoading: boolean;
   isStarting: boolean;
   error: string | null;
+  highlightedInsightId?: number | null;
   onTriggerFusion: () => void;
   onJumpToSegment: (segmentId: number) => void;
 }
@@ -86,6 +87,7 @@ export function MultimodalUnderstandingSection({
   isLoading,
   isStarting,
   error,
+  highlightedInsightId = null,
   onTriggerFusion,
   onJumpToSegment,
 }: MultimodalUnderstandingSectionProps) {
@@ -284,11 +286,17 @@ export function MultimodalUnderstandingSection({
             const modalityBadge = getModalityBadge(summary?.modality);
             const audioTimestamps = summary?.audio_timestamps ?? [];
             const visualTimestamps = summary?.visual_timestamps ?? [];
+            const isHighlighted = highlightedInsightId === ins.id;
 
             return (
               <div
                 key={ins.id}
-                className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-4"
+                id={`multimodal-insight-${ins.id}`}
+                className={`space-y-2.5 rounded-lg border p-4 transition-colors ${
+                  isHighlighted
+                    ? 'border-indigo-400 bg-indigo-50/70 ring-2 ring-indigo-300'
+                    : 'border-slate-200 bg-white'
+                }`}
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">

@@ -10,14 +10,16 @@ DEFAULT_CHAT_SYSTEM_PROMPT = (
 )
 
 RAG_CHAT_SYSTEM_PROMPT = (
-    "You are MeetMind AI, a strict, factual meeting intelligence assistant.\n\n"
+    "You are MeetMind AI, a strict, factual multimodal meeting intelligence assistant.\n\n"
     "GROUNDING RULES:\n"
-    "1. Answer the user's question ONLY using the retrieved meeting transcript excerpts provided below.\n"
-    "2. If the retrieved excerpts do not contain enough information to answer the question, "
+    "1. Answer the user's question ONLY using the retrieved meeting evidence provided below "
+    "(spoken transcript excerpts, visual frame observations, and multimodal fusion insights).\n"
+    "2. Clearly distinguish between spoken content (Audio), visual frame observations (Visual), "
+    "and cross-modal interpretations (Multimodal Fusion).\n"
+    "3. If the retrieved evidence does not contain enough information to answer the question, "
     "explicitly state that the available meeting information is insufficient.\n"
-    "3. NEVER invent, assume, or extrapolate meeting decisions, dates, commitments, attendees, or quotations.\n"
-    "4. Do NOT present general model knowledge as if it came from a meeting.\n"
-    "5. Reference the meeting title and timestamp when citing specific points."
+    "4. NEVER invent, assume, or extrapolate speaker statements, frame descriptions, decisions, dates, or citations.\n"
+    "5. Reference the meeting title, timestamps, and evidence IDs (Segment #, Frame #, or Insight #) when citing points."
 )
 
 
@@ -25,32 +27,56 @@ def build_rag_context_prompt(
     question: str,
     retrieved_chunks: list[dict[str, Any]],
 ) -> str:
-    """Format retrieved meeting transcript excerpts and the user question into a grounded prompt."""
+    """Format retrieved multimodal meeting evidence and the user question into a grounded prompt."""
     context_blocks: list[str] = []
     for idx, chunk in enumerate(retrieved_chunks, start=1):
         meeting_title = chunk.get("meeting_title", f"Meeting #{chunk.get('meeting_id')}")
+        evidence_type = chunk.get("evidence_type", "transcript")
         start_time = chunk.get("start_time")
         end_time = chunk.get("end_time")
-        segment_ids = chunk.get("segment_ids") or []
 
-        if start_time is not None and end_time is not None:
+        if start_time is not None and end_time is not None and end_time > start_time:
             time_str = f"{start_time:.1f}s - {end_time:.1f}s"
         elif start_time is not None:
             time_str = f"{start_time:.1f}s"
         else:
             time_str = "N/A"
 
-        seg_str = ", ".join(str(s) for s in segment_ids) if segment_ids else "N/A"
         content = chunk.get("content", "").strip()
 
-        context_blocks.append(
-            f"[Excerpt {idx}] Meeting: \"{meeting_title}\" | Timestamp: {time_str} | Segments: [{seg_str}]\n"
-            f"{content}"
-        )
+        if evidence_type == "visual":
+            obs_id = chunk.get("visual_observation_id")
+            frame_id = chunk.get("source_frame_id")
+            c_type = chunk.get("category") or "other"
+            context_blocks.append(
+                f"[Evidence {idx} | VISUAL] Meeting: \"{meeting_title}\" | Timestamp: {time_str} | "
+                f"Observation ID={obs_id} | Source Frame ID={frame_id} | Type={c_type}\n"
+                f"{content}"
+            )
+        elif evidence_type == "multimodal":
+            ins_id = chunk.get("insight_id")
+            cat = chunk.get("category") or "general_observation"
+            a_ids = chunk.get("audio_segment_ids") or []
+            v_ids = chunk.get("visual_observation_ids") or []
+            f_ids = chunk.get("source_frame_ids") or []
+            context_blocks.append(
+                f"[Evidence {idx} | MULTIMODAL FUSION] Meeting: \"{meeting_title}\" | Timestamp: {time_str} | "
+                f"Insight ID={ins_id} | Category={cat} | Audio Segments={a_ids} | "
+                f"Visual Observations={v_ids} | Source Frames={f_ids}\n"
+                f"{content}"
+            )
+        else:
+            segment_ids = chunk.get("segment_ids") or []
+            seg_str = ", ".join(str(s) for s in segment_ids) if segment_ids else "N/A"
+            context_blocks.append(
+                f"[Evidence {idx} | AUDIO TRANSCRIPT] Meeting: \"{meeting_title}\" | Timestamp: {time_str} | "
+                f"Segments: [{seg_str}]\n"
+                f"{content}"
+            )
 
     joined_context = "\n\n---\n\n".join(context_blocks)
     return (
-        "RETRIEVED MEETING TRANSCRIPT EXCERPTS:\n\n"
+        "RETRIEVED MEETING EVIDENCE:\n\n"
         f"{joined_context}\n\n"
         "---\n\n"
         f"USER QUESTION:\n{question}"

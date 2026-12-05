@@ -5,16 +5,24 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class CitationItem(BaseModel):
-    """Structured source citation returned for meeting-aware RAG responses."""
+    """Structured source citation returned for meeting-aware multimodal RAG responses."""
 
+    citation_type: Literal["transcript", "visual", "multimodal"] = "transcript"
     meeting_id: int
     meeting_title: str
-    chunk_index: int
+    chunk_index: int | None = None
     start_time: float | None = None
     end_time: float | None = None
-    segment_ids: list[int] = []
+    segment_ids: list[int] = Field(default_factory=list)
+    visual_observation_id: int | None = None
+    source_frame_id: int | None = None
+    insight_id: int | None = None
+    category: str | None = None
+    audio_segment_ids: list[int] = Field(default_factory=list)
+    visual_observation_ids: list[int] = Field(default_factory=list)
+    source_frame_ids: list[int] = Field(default_factory=list)
     excerpt: str
-    similarity_score: float
+    similarity_score: float = 0.0
 
 
 class ChatMessageCreate(BaseModel):

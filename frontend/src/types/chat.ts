@@ -1,12 +1,22 @@
 export type ChatMode = 'general' | 'meeting' | 'agent';
 
+export type CitationType = 'transcript' | 'visual' | 'multimodal';
+
 export interface CitationItem {
+  citation_type?: CitationType;
   meeting_id: number;
   meeting_title: string;
-  chunk_index: number;
+  chunk_index?: number | null;
   start_time: number | null;
   end_time: number | null;
-  segment_ids: number[];
+  segment_ids?: number[];
+  visual_observation_id?: number | null;
+  source_frame_id?: number | null;
+  insight_id?: number | null;
+  category?: string | null;
+  audio_segment_ids?: number[];
+  visual_observation_ids?: number[];
+  source_frame_ids?: number[];
   excerpt: string;
   similarity_score: number;
 }

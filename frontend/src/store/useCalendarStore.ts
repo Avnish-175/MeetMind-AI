@@ -36,7 +36,7 @@ interface CalendarState {
   clearError: () => void;
 }
 
-export const useCalendarStore = create<CalendarState>((set, get) => ({
+export const useCalendarStore = create<CalendarState>((set) => ({
   events: [],
   viewMode: 'month',
   currentDate: new Date(),

@@ -10,7 +10,9 @@ import {
   Database,
   Edit2,
   ExternalLink,
+  Film,
   FileText,
+  Layers,
   Loader2,
   MessageSquare,
   Plus,
@@ -606,35 +608,97 @@ export function ChatPage() {
                             </div>
                             <div className="grid gap-2">
                               {msg.citations!.map((citation, cIdx) => {
+                                const cType = citation.citation_type ?? 'transcript';
                                 const firstSegId =
                                   citation.segment_ids && citation.segment_ids.length > 0
                                     ? citation.segment_ids[0]
                                     : null;
-                                const targetUrl =
-                                  firstSegId !== null
-                                    ? `/meetings/${citation.meeting_id}?segment=${firstSegId}`
-                                    : `/meetings/${citation.meeting_id}`;
+
+                                let targetUrl = `/meetings/${citation.meeting_id}`;
+                                let typeLabel = 'Audio';
+                                let badgeClasses =
+                                  'bg-sky-50 text-sky-700 ring-sky-600/20';
+
+                                if (cType === 'visual') {
+                                  typeLabel = 'Visual';
+                                  badgeClasses =
+                                    'bg-violet-50 text-violet-700 ring-violet-600/20';
+                                  if (citation.source_frame_id) {
+                                    targetUrl = `/meetings/${citation.meeting_id}?frame=${citation.source_frame_id}`;
+                                  }
+                                } else if (cType === 'multimodal') {
+                                  typeLabel = 'Multimodal';
+                                  badgeClasses =
+                                    'bg-indigo-50 text-indigo-700 ring-indigo-600/20';
+                                  if (citation.insight_id) {
+                                    targetUrl = `/meetings/${citation.meeting_id}?insight=${citation.insight_id}`;
+                                  }
+                                } else if (firstSegId !== null) {
+                                  targetUrl = `/meetings/${citation.meeting_id}?segment=${firstSegId}`;
+                                }
+
+                                const audioSegs = citation.audio_segment_ids ?? [];
+                                const frameIds = citation.source_frame_ids ?? [];
 
                                 return (
-                                  <Link
-                                    key={`${citation.meeting_id}-${citation.chunk_index}-${cIdx}`}
-                                    to={targetUrl}
-                                    className="block rounded-lg border border-slate-200 bg-white p-2.5 transition hover:border-indigo-300 hover:bg-indigo-50/20"
+                                  <div
+                                    key={`${cType}-${citation.meeting_id}-${citation.chunk_index ?? citation.visual_observation_id ?? citation.insight_id ?? cIdx}-${cIdx}`}
+                                    className="rounded-lg border border-slate-200 bg-white p-2.5 transition hover:border-indigo-300 hover:bg-indigo-50/20"
                                   >
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="truncate text-xs font-semibold text-slate-800">
-                                        {citation.meeting_title}
-                                      </span>
-                                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-indigo-600">
-                                        <Clock className="h-3 w-3" />
-                                        {formatCitationRange(citation)}
-                                        <ExternalLink className="h-3 w-3" />
-                                      </span>
-                                    </div>
-                                    <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-600">
-                                      &ldquo;{citation.excerpt}&rdquo;
-                                    </p>
-                                  </Link>
+                                    <Link to={targetUrl} className="block">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <div className="flex min-w-0 items-center gap-1.5">
+                                          <span
+                                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${badgeClasses}`}
+                                          >
+                                            {cType === 'visual' ? (
+                                              <Film className="h-2.5 w-2.5" />
+                                            ) : cType === 'multimodal' ? (
+                                              <Layers className="h-2.5 w-2.5" />
+                                            ) : (
+                                              <MessageSquare className="h-2.5 w-2.5" />
+                                            )}
+                                            {typeLabel}
+                                          </span>
+                                          <span className="truncate text-xs font-semibold text-slate-800">
+                                            {citation.meeting_title}
+                                          </span>
+                                        </div>
+                                        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-indigo-600">
+                                          <Clock className="h-3 w-3" />
+                                          {formatCitationRange(citation)}
+                                          <ExternalLink className="h-3 w-3" />
+                                        </span>
+                                      </div>
+                                      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-600">
+                                        &ldquo;{citation.excerpt}&rdquo;
+                                      </p>
+                                    </Link>
+
+                                    {cType === 'multimodal' &&
+                                      (audioSegs.length > 0 || frameIds.length > 0) && (
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-1.5">
+                                          {audioSegs.slice(0, 3).map((segId) => (
+                                            <Link
+                                              key={`seg-${segId}`}
+                                              to={`/meetings/${citation.meeting_id}?segment=${segId}`}
+                                              className="inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 hover:bg-sky-100"
+                                            >
+                                              Segment #{segId}
+                                            </Link>
+                                          ))}
+                                          {frameIds.slice(0, 2).map((frameId) => (
+                                            <Link
+                                              key={`frm-${frameId}`}
+                                              to={`/meetings/${citation.meeting_id}?frame=${frameId}`}
+                                              className="inline-flex items-center gap-1 rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 hover:bg-violet-100"
+                                            >
+                                              Frame #{frameId}
+                                            </Link>
+                                          ))}
+                                        </div>
+                                      )}
+                                  </div>
                                 );
                               })}
                             </div>

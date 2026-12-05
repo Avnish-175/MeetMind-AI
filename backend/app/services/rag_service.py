@@ -1,7 +1,9 @@
 import logging
+import re
 from typing import Any
 
 from fastapi import HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.embedding_service import EmbeddingServiceError, generate_embedding
@@ -14,9 +16,201 @@ from app.ai.llm_service import (
 from app.ai.prompts import RAG_CHAT_SYSTEM_PROMPT, build_rag_context_prompt
 from app.core.config import settings
 from app.models.meeting import Meeting
+from app.models.meeting_multimodal_insight import MeetingMultimodalInsight
+from app.models.meeting_video_frame import MeetingVideoFrame
+from app.models.meeting_visual_observation import MeetingVisualObservation
 from app.services.vector_store_service import VectorStoreError, search_similar_embeddings
 
 logger = logging.getLogger(__name__)
+
+_STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "did", "do", "does",
+    "for", "from", "how", "in", "is", "it", "of", "on", "or", "that", "the",
+    "this", "to", "was", "were", "what", "when", "where", "which", "who", "why",
+    "with", "about", "meeting", "explain", "tell", "me", "show", "shown",
+}
+
+
+def _tokenize_query(text: str) -> set[str]:
+    """Extract normalized non-stopword tokens for lightweight relevance scoring."""
+    tokens = re.findall(r"[a-z0-9]{2,}", text.lower())
+    return {t for t in tokens if t not in _STOPWORDS}
+
+
+def _keyword_overlap_score(query_tokens: set[str], candidate_text: str) -> float:
+    """Compute normalized token overlap score in [0.0, 1.0]."""
+    if not query_tokens or not candidate_text:
+        return 0.0
+    cand_tokens = set(re.findall(r"[a-z0-9]{2,}", candidate_text.lower()))
+    if not cand_tokens:
+        return 0.0
+    overlap = len(query_tokens & cand_tokens)
+    return round(overlap / len(query_tokens), 4)
+
+
+def _retrieve_visual_evidence(
+    db: Session,
+    user_id: int,
+    question: str,
+    meeting_id: int | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Retrieve user-scoped completed visual observations ranked by query relevance."""
+    if limit <= 0:
+        return []
+
+    stmt = (
+        select(MeetingVisualObservation, MeetingVideoFrame.id)
+        .join(
+            MeetingVideoFrame,
+            (MeetingVideoFrame.id == MeetingVisualObservation.source_frame_id)
+            & (MeetingVideoFrame.meeting_id == MeetingVisualObservation.meeting_id)
+            & (MeetingVideoFrame.user_id == user_id),
+        )
+        .where(
+            MeetingVisualObservation.user_id == user_id,
+            MeetingVisualObservation.analysis_status == "completed",
+        )
+        .order_by(
+            MeetingVisualObservation.timestamp_seconds.asc(),
+            MeetingVisualObservation.id.asc(),
+        )
+    )
+    if meeting_id is not None:
+        stmt = stmt.where(MeetingVisualObservation.meeting_id == meeting_id)
+    else:
+        stmt = stmt.limit(100)
+
+    rows = db.execute(stmt).all()
+    if not rows:
+        return []
+
+    query_tokens = _tokenize_query(question)
+    scored: list[tuple[float, MeetingVisualObservation, int]] = []
+    for obs, verified_frame_id in rows:
+        details = obs.visual_details or {}
+        elements = " ".join(str(e) for e in (details.get("visible_elements") or []))
+        c_type = str(details.get("content_type") or "")
+        searchable = f"{obs.observation} {elements} {c_type}"
+        score = _keyword_overlap_score(query_tokens, searchable)
+        scored.append((score, obs, verified_frame_id))
+
+    matched = [item for item in scored if item[0] > 0]
+    if matched:
+        matched.sort(key=lambda x: (-x[0], x[1].timestamp_seconds, x[1].id))
+        selected = matched[:limit]
+    elif meeting_id is not None:
+        # For single-meeting queries, include chronological visual observations as fallback context
+        selected = [(0.15, obs, fid) for _, obs, fid in scored[:limit]]
+    else:
+        return []
+
+    results: list[dict[str, Any]] = []
+    for score, obs, verified_frame_id in selected:
+        details = obs.visual_details or {}
+        elements = details.get("visible_elements") or []
+        uncertain = details.get("uncertain_interpretations") or []
+        content_parts = [obs.observation.strip()]
+        if elements:
+            content_parts.append(f"Visible elements: {', '.join(str(e) for e in elements)}")
+        if uncertain:
+            content_parts.append(f"Uncertain: {', '.join(str(u) for u in uncertain)}")
+        content = " | ".join(content_parts)
+
+        results.append(
+            {
+                "evidence_type": "visual",
+                "meeting_id": obs.meeting_id,
+                "start_time": float(obs.timestamp_seconds),
+                "end_time": float(obs.timestamp_seconds),
+                "visual_observation_id": obs.id,
+                "source_frame_id": verified_frame_id,
+                "category": str(details.get("content_type") or "other"),
+                "content": content,
+                "similarity_score": round(float(score), 4),
+            }
+        )
+    return results
+
+
+def _retrieve_multimodal_evidence(
+    db: Session,
+    user_id: int,
+    question: str,
+    meeting_id: int | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Retrieve user-scoped multimodal fusion insights ranked by query relevance."""
+    if limit <= 0:
+        return []
+
+    stmt = (
+        select(MeetingMultimodalInsight)
+        .where(MeetingMultimodalInsight.user_id == user_id)
+        .order_by(
+            MeetingMultimodalInsight.timestamp_start.asc(),
+            MeetingMultimodalInsight.id.asc(),
+        )
+    )
+    if meeting_id is not None:
+        stmt = stmt.where(MeetingMultimodalInsight.meeting_id == meeting_id)
+    else:
+        stmt = stmt.limit(100)
+
+    rows = list(db.scalars(stmt).all())
+    if not rows:
+        return []
+
+    query_tokens = _tokenize_query(question)
+    scored: list[tuple[float, MeetingMultimodalInsight]] = []
+    for ins in rows:
+        summary = ins.evidence_summary or {}
+        facts = str(summary.get("observed_facts") or "")
+        interp = str(summary.get("model_interpretation") or "")
+        searchable = f"{ins.insight} {ins.category} {facts} {interp}"
+        score = _keyword_overlap_score(query_tokens, searchable)
+        scored.append((score, ins))
+
+    matched = [item for item in scored if item[0] > 0]
+    if matched:
+        matched.sort(key=lambda x: (-x[0], x[1].timestamp_start, x[1].id))
+        selected = matched[:limit]
+    elif meeting_id is not None:
+        selected = [(0.15, ins) for _, ins in scored[:limit]]
+    else:
+        return []
+
+    results: list[dict[str, Any]] = []
+    for score, ins in selected:
+        summary = ins.evidence_summary or {}
+        facts = str(summary.get("observed_facts") or "").strip()
+        interp = str(summary.get("model_interpretation") or "").strip()
+        content_parts = [ins.insight.strip()]
+        if facts:
+            content_parts.append(f"Observed facts: {facts}")
+        if interp:
+            content_parts.append(f"Interpretation: {interp}")
+        content = " | ".join(content_parts)
+
+        raw_frame_ids = summary.get("source_frame_ids") or []
+        valid_frame_ids = [int(fid) for fid in raw_frame_ids if isinstance(fid, int)]
+
+        results.append(
+            {
+                "evidence_type": "multimodal",
+                "meeting_id": ins.meeting_id,
+                "start_time": float(ins.timestamp_start),
+                "end_time": float(ins.timestamp_end),
+                "insight_id": ins.id,
+                "category": ins.category,
+                "audio_segment_ids": list(ins.audio_segment_ids or []),
+                "visual_observation_ids": list(ins.visual_observation_ids or []),
+                "source_frame_ids": valid_frame_ids,
+                "content": content,
+                "similarity_score": round(float(score), 4),
+            }
+        )
+    return results
 
 
 async def answer_meeting_question(
@@ -83,7 +277,22 @@ async def answer_meeting_question(
         )
         filtered_results = raw_results
 
-    if not filtered_results:
+    visual_items = _retrieve_visual_evidence(
+        db=db,
+        user_id=user_id,
+        question=question,
+        meeting_id=meeting_id,
+        limit=int(settings.RAG_VISUAL_TOP_K),
+    )
+    fusion_items = _retrieve_multimodal_evidence(
+        db=db,
+        user_id=user_id,
+        question=question,
+        meeting_id=meeting_id,
+        limit=int(settings.RAG_FUSION_TOP_K),
+    )
+
+    if not filtered_results and not visual_items and not fusion_items:
         scope_desc = (
             "the selected meeting"
             if meeting_id is not None
@@ -92,13 +301,17 @@ async def answer_meeting_question(
         return {
             "answer": (
                 f"I could not find relevant information in {scope_desc} to answer your question. "
-                "Please make sure the meeting has been transcribed and indexed for AI search."
+                "Please make sure the meeting has been transcribed/indexed or has visual analysis completed."
             ),
             "citations": [],
         }
 
-    # Fetch meeting titles for all retrieved chunks (enforcing user_id ownership)
-    retrieved_meeting_ids = list({item["meeting_id"] for item in filtered_results})
+    # Fetch meeting titles for all retrieved evidence (enforcing user_id ownership)
+    retrieved_meeting_ids = list(
+        {item["meeting_id"] for item in filtered_results}
+        | {item["meeting_id"] for item in visual_items}
+        | {item["meeting_id"] for item in fusion_items}
+    )
     meetings = (
         db.query(Meeting.id, Meeting.title)
         .filter(Meeting.id.in_(retrieved_meeting_ids), Meeting.user_id == user_id)
@@ -106,44 +319,127 @@ async def answer_meeting_question(
     )
     title_map = {m.id: m.title for m in meetings}
 
-    enriched_chunks: list[dict[str, Any]] = []
-    citations: list[dict[str, Any]] = []
+    combined_candidates: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, int, int]] = set()
+
     for item in filtered_results:
         meta = item.get("metadata") or {}
         m_id = item["meeting_id"]
-        m_title = title_map.get(m_id, f"Meeting #{m_id}")
-        start_time = meta.get("start_time")
-        end_time = meta.get("end_time")
-        segment_ids = meta.get("segment_ids") or []
-        content = item["content"]
+        if m_id not in title_map:
+            continue
+        key = ("transcript", m_id, int(item["chunk_index"]))
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
 
-        enriched_chunks.append(
+        combined_candidates.append(
             {
+                "evidence_type": "transcript",
                 "meeting_id": m_id,
-                "meeting_title": m_title,
-                "start_time": start_time,
-                "end_time": end_time,
-                "segment_ids": segment_ids,
-                "content": content,
+                "meeting_title": title_map[m_id],
+                "chunk_index": item["chunk_index"],
+                "start_time": meta.get("start_time"),
+                "end_time": meta.get("end_time"),
+                "segment_ids": meta.get("segment_ids") or [],
+                "content": item["content"],
+                "similarity_score": round(float(item["similarity_score"]), 4),
             }
         )
+
+    for item in visual_items:
+        m_id = item["meeting_id"]
+        if m_id not in title_map:
+            continue
+        key = ("visual", m_id, int(item["visual_observation_id"]))
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        item["meeting_title"] = title_map[m_id]
+        combined_candidates.append(item)
+
+    for item in fusion_items:
+        m_id = item["meeting_id"]
+        if m_id not in title_map:
+            continue
+        key = ("multimodal", m_id, int(item["insight_id"]))
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        item["meeting_title"] = title_map[m_id]
+        combined_candidates.append(item)
+
+    # Sort chronologically and enforce total prompt context character budget
+    combined_candidates.sort(
+        key=lambda c: (
+            c.get("meeting_id") or 0,
+            float(c["start_time"]) if c.get("start_time") is not None else 0.0,
+            c.get("evidence_type") or "",
+        )
+    )
+
+    max_chars = max(1000, int(settings.RAG_MAX_CONTEXT_CHARS))
+    total_chars = 0
+    enriched_chunks: list[dict[str, Any]] = []
+    citations: list[dict[str, Any]] = []
+
+    for item in combined_candidates:
+        content = str(item.get("content") or "").strip()
+        if enriched_chunks and (total_chars + len(content) > max_chars):
+            break
+        total_chars += len(content)
+        enriched_chunks.append(item)
 
         excerpt = content[:260].strip()
         if len(content) > 260:
             excerpt += "..."
 
-        citations.append(
-            {
-                "meeting_id": m_id,
-                "meeting_title": m_title,
-                "chunk_index": item["chunk_index"],
-                "start_time": start_time,
-                "end_time": end_time,
-                "segment_ids": segment_ids,
-                "excerpt": excerpt,
-                "similarity_score": round(float(item["similarity_score"]), 4),
-            }
-        )
+        ev_type = item["evidence_type"]
+        if ev_type == "visual":
+            citations.append(
+                {
+                    "citation_type": "visual",
+                    "meeting_id": item["meeting_id"],
+                    "meeting_title": item["meeting_title"],
+                    "start_time": item.get("start_time"),
+                    "end_time": item.get("end_time"),
+                    "visual_observation_id": item.get("visual_observation_id"),
+                    "source_frame_id": item.get("source_frame_id"),
+                    "category": item.get("category"),
+                    "excerpt": excerpt,
+                    "similarity_score": item.get("similarity_score", 0.0),
+                }
+            )
+        elif ev_type == "multimodal":
+            citations.append(
+                {
+                    "citation_type": "multimodal",
+                    "meeting_id": item["meeting_id"],
+                    "meeting_title": item["meeting_title"],
+                    "start_time": item.get("start_time"),
+                    "end_time": item.get("end_time"),
+                    "insight_id": item.get("insight_id"),
+                    "category": item.get("category"),
+                    "audio_segment_ids": item.get("audio_segment_ids") or [],
+                    "visual_observation_ids": item.get("visual_observation_ids") or [],
+                    "source_frame_ids": item.get("source_frame_ids") or [],
+                    "excerpt": excerpt,
+                    "similarity_score": item.get("similarity_score", 0.0),
+                }
+            )
+        else:
+            citations.append(
+                {
+                    "citation_type": "transcript",
+                    "meeting_id": item["meeting_id"],
+                    "meeting_title": item["meeting_title"],
+                    "chunk_index": item.get("chunk_index"),
+                    "start_time": item.get("start_time"),
+                    "end_time": item.get("end_time"),
+                    "segment_ids": item.get("segment_ids") or [],
+                    "excerpt": excerpt,
+                    "similarity_score": item.get("similarity_score", 0.0),
+                }
+            )
 
     rag_user_prompt = build_rag_context_prompt(
         question=question,

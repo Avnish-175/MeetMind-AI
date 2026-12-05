@@ -26,6 +26,7 @@ interface VideoFramesSectionProps {
   isLoading: boolean;
   isStarting: boolean;
   error: string | null;
+  requestedFrameId?: number | null;
   onTriggerExtraction: () => void;
 }
 
@@ -63,6 +64,7 @@ export function VideoFramesSection({
   isLoading,
   isStarting,
   error,
+  requestedFrameId = null,
   onTriggerExtraction,
 }: VideoFramesSectionProps) {
   const [imageUrls, setImageUrls] = useState<Record<number, string>>({});
@@ -84,6 +86,21 @@ export function VideoFramesSection({
   );
   const isExtracting = isStarting || status === 'pending' || status === 'processing';
   const badge = getVideoStatusBadge(status);
+
+  // Open frame viewer automatically when navigated with ?frame=<id>
+  useEffect(() => {
+    if (!requestedFrameId || frames.length === 0) {
+      return;
+    }
+    const targetIdx = frames.findIndex((f) => f.id === requestedFrameId);
+    if (targetIdx !== -1) {
+      document.getElementById('video-frames-section')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+      setInspectedFrameIndex(targetIdx);
+    }
+  }, [requestedFrameId, frames]);
 
   // Fetch authenticated image blobs for extracted frames and revoke object URLs on cleanup
   useEffect(() => {
