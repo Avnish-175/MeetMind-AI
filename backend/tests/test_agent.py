@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
 from app.models.pending_agent_action import PendingAgentAction
+from app.models.task import Task
 
 
 def _make_pending_action(
@@ -29,10 +30,19 @@ def _make_pending_action(
 
 def test_agent_read_only_executes_without_approval(client, auth_headers):
     mock_result = {
-        "reply": "You have 2 pending tasks.",
-        "used_tools": ["list_tasks"],
+        "conversation_id": 1,
+        "answer": "You have 2 pending tasks.",
+        "tool_executions": [
+            {
+                "tool_name": "list_tasks",
+                "arguments": {},
+                "status": "success",
+                "summary": "Listed 2 tasks",
+                "result": [{"id": 1, "title": "Task A"}],
+            }
+        ],
         "pending_actions": [],
-        "conversation_id": None,
+        "needs_clarification": False,
     }
     with patch("app.api.routes.agent.run_agent_turn", new=AsyncMock(return_value=mock_result)):
         resp = client.post(
@@ -42,9 +52,13 @@ def test_agent_read_only_executes_without_approval(client, auth_headers):
         )
     assert resp.status_code == 200
     data = resp.json()
-    assert data["reply"] == "You have 2 pending tasks."
+    assert data["conversation_id"] == 1
+    assert data["answer"] == "You have 2 pending tasks."
     assert data["pending_actions"] == []
-    assert data["used_tools"] == ["list_tasks"]
+    assert data["needs_clarification"] is False
+    assert len(data["tool_executions"]) == 1
+    assert data["tool_executions"][0]["tool_name"] == "list_tasks"
+    assert data["tool_executions"][0]["status"] == "success"
 
 
 def test_write_action_remains_pending_before_approval(client, db_session, test_user, auth_headers):
@@ -59,50 +73,45 @@ def test_write_action_remains_pending_before_approval(client, db_session, test_u
 def test_approved_action_executes_successfully(client, db_session, test_user, auth_headers):
     action = _make_pending_action(db_session, test_user.id)
 
-    with patch(
-        "app.ai.tool_executor._execute_write_tool",
-        return_value={"task_id": 42, "title": "Follow up"},
-    ) as mock_exec:
-        resp = client.post(f"/api/v1/agent/actions/{action.id}/approve", headers=auth_headers)
+    resp = client.post(f"/api/v1/agent/actions/{action.id}/approve", headers=auth_headers)
 
     assert resp.status_code == 200
     data = resp.json()
     assert data["action"]["approval_status"] == "approved"
     assert data["action"]["execution_status"] == "executed"
-    assert data["action"]["execution_result"] == {"task_id": 42, "title": "Follow up"}
-    mock_exec.assert_called_once()
+    assert data["action"]["execution_result"] is not None
+
+    created_task = db_session.query(Task).filter(Task.user_id == test_user.id).first()
+    assert created_task is not None
+    assert created_task.title == "Follow up"
+    assert created_task.priority == "Medium"
 
 
 def test_rejected_action_never_executes_and_persists(client, db_session, test_user, auth_headers):
     action = _make_pending_action(db_session, test_user.id)
 
-    with patch("app.ai.tool_executor._execute_write_tool") as mock_exec:
-        resp = client.post(f"/api/v1/agent/actions/{action.id}/reject", headers=auth_headers)
+    resp = client.post(f"/api/v1/agent/actions/{action.id}/reject", headers=auth_headers)
 
     assert resp.status_code == 200
     data = resp.json()
     assert data["action"]["approval_status"] == "rejected"
     assert data["action"]["execution_status"] == "not_executed"
-    mock_exec.assert_not_called()
 
     db_session.refresh(action)
     assert action.approval_status == "rejected"
     assert action.execution_status == "not_executed"
+    assert db_session.query(Task).filter(Task.user_id == test_user.id).count() == 0
 
 
 def test_duplicate_approval_cannot_execute_twice(client, db_session, test_user, auth_headers):
     action = _make_pending_action(db_session, test_user.id)
 
-    with patch(
-        "app.ai.tool_executor._execute_write_tool",
-        return_value={"task_id": 1},
-    ) as mock_exec:
-        first = client.post(f"/api/v1/agent/actions/{action.id}/approve", headers=auth_headers)
-        assert first.status_code == 200
+    first = client.post(f"/api/v1/agent/actions/{action.id}/approve", headers=auth_headers)
+    assert first.status_code == 200
 
-        second = client.post(f"/api/v1/agent/actions/{action.id}/approve", headers=auth_headers)
-        assert second.status_code == 400
-        mock_exec.assert_called_once()
+    second = client.post(f"/api/v1/agent/actions/{action.id}/approve", headers=auth_headers)
+    assert second.status_code == 409
+    assert db_session.query(Task).filter(Task.user_id == test_user.id).count() == 1
 
 
 def test_expired_action_cannot_execute(client, db_session, test_user, auth_headers):
@@ -112,11 +121,9 @@ def test_expired_action_cannot_execute(client, db_session, test_user, auth_heade
         expires_delta=timedelta(minutes=-5),
     )
 
-    with patch("app.ai.tool_executor._execute_write_tool") as mock_exec:
-        resp = client.post(f"/api/v1/agent/actions/{action.id}/approve", headers=auth_headers)
-
-    assert resp.status_code == 400
-    mock_exec.assert_not_called()
+    resp = client.post(f"/api/v1/agent/actions/{action.id}/approve", headers=auth_headers)
+    assert resp.status_code == 410
+    assert db_session.query(Task).filter(Task.user_id == test_user.id).count() == 0
 
 
 def test_invalid_action_arguments_rejected_safely(client, db_session, test_user, auth_headers):
@@ -128,9 +135,10 @@ def test_invalid_action_arguments_rejected_safely(client, db_session, test_user,
     )
 
     resp = client.post(f"/api/v1/agent/actions/{action.id}/approve", headers=auth_headers)
-    assert resp.status_code in (400, 422, 500)
+    assert resp.status_code == 400
     db_session.refresh(action)
-    assert action.execution_status != "executed"
+    assert action.execution_status == "failed"
+    assert db_session.query(Task).filter(Task.user_id == test_user.id).count() == 0
 
 
 def test_other_user_cannot_approve_or_reject_action(
@@ -155,12 +163,12 @@ def test_execution_failure_recorded_correctly(client, db_session, test_user, aut
     action = _make_pending_action(db_session, test_user.id)
 
     with patch(
-        "app.ai.tool_executor._execute_write_tool",
+        "app.ai.tool_executor.create_task",
         side_effect=RuntimeError("Simulated tool failure"),
     ):
         resp = client.post(f"/api/v1/agent/actions/{action.id}/approve", headers=auth_headers)
 
-    assert resp.status_code == 500
+    assert resp.status_code == 400
     db_session.refresh(action)
     assert action.execution_status == "failed"
     assert "Simulated tool failure" in (action.error_message or "")

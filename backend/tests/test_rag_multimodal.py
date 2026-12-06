@@ -16,14 +16,17 @@ def test_rag_conversation_and_message_with_citations(client, auth_headers):
         "conversation_id": conversation_id,
         "role": "assistant",
         "content": "The Q3 budget was approved at 02:00.",
+        "mode": "meeting",
+        "meeting_id": 1,
         "citations": [
             {
+                "citation_type": "transcript",
                 "meeting_id": 1,
                 "meeting_title": "Q3 Planning",
-                "source_type": "transcript",
+                "excerpt": "Q3 budget approved.",
                 "start_time": 120.0,
                 "end_time": 125.0,
-                "snippet": "Q3 budget approved.",
+                "similarity_score": 0.92,
             }
         ],
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -36,16 +39,23 @@ def test_rag_conversation_and_message_with_citations(client, auth_headers):
         msg_resp = client.post(
             f"/api/v1/chat/conversations/{conversation_id}/messages",
             headers=auth_headers,
-            json={"content": "What was decided about the Q3 budget?", "meeting_id": 1},
+            json={
+                "content": "What was decided about the Q3 budget?",
+                "mode": "meeting",
+                "meeting_id": 1,
+            },
         )
 
     assert msg_resp.status_code == 201
     data = msg_resp.json()
     assert data["role"] == "assistant"
+    assert data["mode"] == "meeting"
+    assert data["meeting_id"] == 1
     assert "Q3 budget" in data["content"]
     assert len(data["citations"]) == 1
+    assert data["citations"][0]["citation_type"] == "transcript"
     assert data["citations"][0]["meeting_id"] == 1
-    assert data["citations"][0]["source_type"] == "transcript"
+    assert data["citations"][0]["excerpt"] == "Q3 budget approved."
     mock_send.assert_awaited_once()
 
 
