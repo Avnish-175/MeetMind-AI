@@ -33,6 +33,7 @@ api.interceptors.response.use(
 
     if (status === 401 && !isAuthEndpoint) {
       clearAccessToken();
+      window.dispatchEvent(new Event('auth:unauthorized'));
     }
     return Promise.reject(error);
   }

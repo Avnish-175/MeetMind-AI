@@ -1,91 +1,160 @@
 # MeetMind AI
 
-> **Local-First, Agentic Multimodal Meeting Intelligence and Productivity Assistant**
+> **Understand. Organize. Act.**
 
-MeetMind AI is an intelligent meeting assistant built with a local-first philosophy. It empowers teams and individuals to capture, transcribe, summarize, and extract actionable insights from multimodal meeting data—including audio, video, transcripts, and shared content—while keeping sensitive data secure and under user control.
-
----
-
-## Vision & Core Objectives
-
-- **Local-First Privacy & Control**: Retain data sovereignty with local storage, local processing options, and minimal external service dependencies.
-- **Multimodal Intelligence**: Understand context across speech, slides, screen recordings, text transcripts, and visual cues.
-- **Agentic Workflows**: Move beyond passive transcription to proactive assistance—generating task tracking, automated follow-ups, decision logs, and contextual summaries.
-- **Extensible & Modular**: Designed with clean separation between API layers, core processing logic, persistent models, schemas, and pluggable interfaces.
+**MeetMind AI** is a local-first, agentic multimodal meeting intelligence and productivity assistant. It transforms raw meeting audio and video recordings into structured transcripts, AI summaries, decisions, action items, visual frame insights, and grounded Q&A—while keeping sensitive data on your machine.
 
 ---
 
-## Architecture Direction
+## Key Features
 
-MeetMind AI follows a decoupled client-server architecture:
+- **Meeting Transcription**: Local speech-to-text powered by Faster-Whisper (`int8` CPU inference) with timestamped transcript segments.
+- **AI Meeting Intelligence**: Automated summaries, key decisions, and extracted action items generated locally via Ollama.
+- **Visual Understanding & Multimodal Fusion**: Extracts video frames with FFmpeg, analyzes visual content with vision-language models, and fuses audio + visual context into unified multimodal insights.
+- **Meeting-Aware RAG Chat**: Embedded ChromaDB vector search (`sentence-transformers/all-MiniLM-L6-v2`) with strict per-user isolation and timestamped transcript/visual citations.
+- **Agent Mode with Approval Workflows**: Read-only tools execute immediately; write actions (creating tasks, calendar events, or notes) remain pending in PostgreSQL until explicitly approved or rejected by the user.
+- **Integrated Productivity Suite**: Full CRUD for Tasks (with subtasks and priorities), Calendar Events (with date-range validation), and Smart Notes—each linked to meetings and isolated per user.
 
-```text
-meetmind-ai/
-├── frontend/             # User interface (web/desktop application)
-├── backend/              # Core API server and orchestration engine
-│   ├── app/
-│   │   ├── api/          # Modular API routes and versioning
-│   │   ├── core/         # Core application configurations, settings, security
-│   │   ├── database/     # Database sessions, connection management, migrations
-│   │   ├── models/       # Database ORM models
-│   │   ├── schemas/      # Pydantic schemas for request/response validation
-│   │   └── main.py       # FastAPI application entry point
-│   ├── tests/            # Automated test suite
-│   └── requirements.txt  # Python backend dependencies
-├── storage/              # Local data storage tiers
-│   ├── uploads/          # Raw uploads and temporary file intake
-│   ├── audio/            # Processed and stored audio streams
-│   └── processed/        # Analyzed artifacts, transcripts, and reports
-├── docs/                 # Documentation and architecture decision records
-└── scripts/              # Utility, automation, and operational scripts
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["React + TypeScript + Vite<br/>(Zustand / Tailwind CSS)"] -->|REST + JWT| API["FastAPI Backend<br/>(/api/v1/*)"]
+    API --> PG["PostgreSQL<br/>(Users, Meetings, Tasks, Calendar, Notes, Agent Actions)"]
+    API --> Chroma["ChromaDB<br/>(User-Scoped Vector RAG)"]
+    API --> Media["FFmpeg + Faster-Whisper<br/>(Audio & Frame Extraction)"]
+    API --> Ollama["Ollama<br/>(qwen2.5:1.5b & qwen2.5vl:3b)"]
 ```
 
 ---
 
-## Planned Technology Stack
+## Technology Stack
 
-- **Backend**: Python 3.12+ / FastAPI / Uvicorn / Pydantic
-- **Frontend**: Modern web frontend framework (React / Next.js / TypeScript)
-- **Database & Storage**: PostgreSQL (relational) + ChromaDB (embedded local vector database)
-- **Intelligence & Processing**: Multimodal processing pipelines, local/hybrid AI models (Faster-Whisper, spaCy, Sentence Transformers, Ollama)
-
----
-
-## Vector Storage & Meeting RAG (ChromaDB)
-
-MeetMind AI uses an embedded **ChromaDB** vector database for local semantic search and Retrieval-Augmented Generation (RAG):
-
-- **Local Persistence**: Embeddings and meeting chunks are stored locally under `storage/vector_db/chroma`. No external server or Docker container is required.
-- **Model**: `sentence-transformers/all-MiniLM-L6-v2` generating 384-dimensional normalized vector embeddings on CPU.
-- **Privacy & Isolation**: Vector queries strictly enforce `user_id` ownership filtering. Meeting chunks from one user are never accessible to another.
-- **Configurable**: Set `CHROMA_PERSIST_DIRECTORY` and `CHROMA_COLLECTION_NAME` in your `.env` file to customize storage paths.
+- **Backend**: Python 3.12+, FastAPI, Uvicorn, SQLAlchemy 2.0, Alembic, Pydantic v2
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS, Zustand, React Router, Axios
+- **Databases**: PostgreSQL (relational), ChromaDB (embedded local vector store)
+- **Local AI & Media**: Faster-Whisper, Sentence Transformers (`all-MiniLM-L6-v2`), Ollama (`qwen2.5:1.5b`, `qwen2.5vl:3b`), FFmpeg / FFprobe
 
 ---
 
-## Getting Started (Backend)
+## Project Structure
 
-### Prerequisites
+```text
+MeetMind-AI/
+├── backend/
+│   ├── app/
+│   │   ├── ai/             # Agent service, tool executor, NLP & vision pipelines
+│   │   ├── api/            # Versioned FastAPI routes and auth dependencies
+│   │   ├── core/           # Configuration, settings, JWT security
+│   │   ├── database/       # SQLAlchemy session, base, Alembic migrations
+│   │   ├── models/         # SQLAlchemy 2.0 ORM models
+│   │   ├── schemas/        # Pydantic request/response schemas
+│   │   ├── services/       # Business logic for meetings, RAG, productivity
+│   │   └── main.py         # FastAPI application entry point
+│   ├── tests/              # Pytest regression test suite (isolated SQLite)
+│   ├── .env.example        # Backend environment template
+│   └── requirements.txt    # Python dependencies
+├── frontend/
+│   ├── src/
+│   │   ├── components/     # UI components (meetings, chat, agent, productivity)
+│   │   ├── pages/          # Route pages (Dashboard, Meetings, Tasks, Calendar, Notes)
+│   │   ├── services/       # Axios API clients
+│   │   ├── store/          # Zustand state stores
+│   │   └── types/          # TypeScript interfaces
+│   ├── .env.example        # Frontend environment template
+│   └── package.json        # Node dependencies and scripts
+├── storage/                # Local runtime storage (gitignored except .gitkeep)
+│   ├── uploads/
+│   ├── audio/
+│   ├── frames/
+│   ├── processed/
+│   └── vector_db/
+├── DEPLOYMENT.md           # Deployment & environment reference
+└── README.md
+```
 
-- Python 3.12 or newer installed on your machine.
+---
 
-### Installation
+## Prerequisites (Windows)
 
-Install required dependencies directly using `pip`:
+- **Python 3.12+**
+- **Node.js 20+** and `npm`
+- **PostgreSQL 15+** running locally
+- **FFmpeg / FFprobe** installed and available on `PATH` (or configured via `FFMPEG_PATH` / `FFPROBE_PATH`)
+- **Ollama** installed and running locally (`http://localhost:11434`)
+
+---
+
+## Setup & Installation
+
+### 1. Clone and Configure Environment Variables
+
+Copy the example environment files and fill in your local values (never commit `.env` files):
+
+```powershell
+copy backend\.env.example backend\.env
+copy frontend\.env.example frontend\.env
+```
+
+Key `backend/.env` settings:
+- `SECRET_KEY`: Strong random secret (`python -c "import secrets; print(secrets.token_urlsafe(32))"`)
+- `DATABASE_URL`: `postgresql+psycopg://postgres:<password>@localhost:5432/meetmind_db`
+- `OLLAMA_BASE_URL`: `http://localhost:11434`
+
+### 2. Pull Required Ollama Models
+
+```powershell
+ollama pull qwen2.5:1.5b
+ollama pull qwen2.5vl:3b
+```
+
+### 3. Install Backend Dependencies & Run Migrations
 
 ```powershell
 pip install -r backend/requirements.txt
+cd backend
+alembic upgrade head
 ```
 
-### Running the Backend
-
-From the project root directory, launch the FastAPI server:
+### 4. Install Frontend Dependencies
 
 ```powershell
-python -m uvicorn backend.app.main:app --reload --port 8000
+cd frontend
+npm install
 ```
 
-### API Endpoints
+---
 
-- **Root Status**: `GET http://127.0.0.1:8000/`
-- **Health Check**: `GET http://127.0.0.1:8000/health`
-- **Interactive Documentation**: `GET http://127.0.0.1:8000/docs`
+## Running the Application
+
+### Start Backend
+
+From `backend/`:
+
+```powershell
+uvicorn app.main:app --reload --port 8000
+```
+
+- **Swagger API Docs**: `http://127.0.0.1:8000/docs`
+- **Health Check**: `http://127.0.0.1:8000/health`
+- **Database Health**: `http://127.0.0.1:8000/health/database`
+
+### Start Frontend
+
+From `frontend/`:
+
+```powershell
+npm run dev
+```
+
+The frontend runs at `http://localhost:5173`.
+
+---
+
+## Current Limitations & Hardware Requirements
+
+- **Local AI Hardware**: Running `qwen2.5:1.5b`, `qwen2.5vl:3b`, and Faster-Whisper (`small`, `int8`) locally requires at least **8–16 GB RAM**; vision-language frame analysis is significantly faster with a dedicated GPU.
+- **Single-Node Local Storage**: Uploaded media, extracted frames, and ChromaDB embeddings are stored on the local filesystem under `storage/`.
+- **Offline/Local Inference**: Analysis quality and latency depend on the locally pulled Ollama models.

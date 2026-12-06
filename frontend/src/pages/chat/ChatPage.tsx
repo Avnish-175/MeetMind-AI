@@ -120,6 +120,12 @@ export function ChatPage() {
     void loadMeetings();
   }, [loadConversations, loadMeetings]);
 
+  useEffect(() => {
+    if (chatMode === 'agent') {
+      void loadPendingActions();
+    }
+  }, [chatMode, loadPendingActions]);
+
   // Poll meetings list if any meeting is currently indexing
   useEffect(() => {
     const hasIndexing = meetings.some(
@@ -758,6 +764,15 @@ export function ChatPage() {
                               <h4 className="mt-1.5 text-sm font-semibold text-slate-900">
                                 {action.action_summary}
                               </h4>
+                              {isPending && (
+                                <p className="mt-0.5 text-[11px] text-indigo-700">
+                                  Approval required before write execution • Expires{' '}
+                                  {new Date(action.expires_at).toLocaleTimeString([], {
+                                    hour: 'numeric',
+                                    minute: '2-digit',
+                                  })}
+                                </p>
+                              )}
                             </div>
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ${
@@ -783,6 +798,12 @@ export function ChatPage() {
                           {action.error_message && (
                             <p className="mt-2 text-xs text-rose-700">
                               Error: {action.error_message}
+                            </p>
+                          )}
+
+                          {action.execution_status === 'executed' && (
+                            <p className="mt-2 text-xs font-medium text-emerald-700">
+                              Executed successfully. Changes have been saved to your workspace.
                             </p>
                           )}
 

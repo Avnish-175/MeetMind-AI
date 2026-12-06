@@ -122,7 +122,7 @@ export function Sidebar() {
           )}
           <div className="rounded-lg bg-slate-800/40 px-3 py-2">
             <p className="text-xs font-medium text-slate-300">Local-First Workspace</p>
-            <p className="mt-0.5 text-[11px] text-slate-400">v0.1.0 • Foundation</p>
+            <p className="mt-0.5 text-[11px] text-slate-400">v0.1.0 • Privacy-First AI</p>
           </div>
         </div>
       </aside>

@@ -297,10 +297,25 @@ export const useChatStore = create<ChatState>((set, get) => ({
         decidingActionId: null,
       }));
     } catch (err) {
-      set({
-        error: extractAgentErrorMessage(err, 'Failed to approve action.'),
+      const message = extractAgentErrorMessage(err, 'Failed to approve action.');
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      set((state) => ({
+        error: message,
         decidingActionId: null,
-      });
+        pendingActions: state.pendingActions.map((a) => {
+          if (a.id !== actionId) return a;
+          if (status === 410) {
+            return { ...a, approval_status: 'expired', error_message: message };
+          }
+          if (status === 409) {
+            return { ...a, approval_status: 'approved', error_message: message };
+          }
+          if (status === 400) {
+            return { ...a, execution_status: 'failed', error_message: message };
+          }
+          return a;
+        }),
+      }));
     }
   },
 
@@ -315,10 +330,22 @@ export const useChatStore = create<ChatState>((set, get) => ({
         decidingActionId: null,
       }));
     } catch (err) {
-      set({
-        error: extractAgentErrorMessage(err, 'Failed to reject action.'),
+      const message = extractAgentErrorMessage(err, 'Failed to reject action.');
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      set((state) => ({
+        error: message,
         decidingActionId: null,
-      });
+        pendingActions: state.pendingActions.map((a) => {
+          if (a.id !== actionId) return a;
+          if (status === 410) {
+            return { ...a, approval_status: 'expired', error_message: message };
+          }
+          if (status === 409) {
+            return { ...a, approval_status: 'rejected', error_message: message };
+          }
+          return a;
+        }),
+      }));
     }
   },
 

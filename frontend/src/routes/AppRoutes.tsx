@@ -1,9 +1,5 @@
-import { Route, Routes } from 'react-router-dom';
-import {
-  Settings,
-} from 'lucide-react';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { MainLayout } from '../components/layout/MainLayout';
-import { PlaceholderPage } from '../components/common/PlaceholderPage';
 import { ProtectedRoute } from '../components/auth/ProtectedRoute';
 import { PublicOnlyRoute } from '../components/auth/PublicOnlyRoute';
 import { LoginPage } from '../pages/auth/LoginPage';
@@ -15,6 +11,7 @@ import { ChatPage } from '../pages/chat/ChatPage';
 import { TasksPage } from '../pages/tasks/TasksPage';
 import { CalendarPage } from '../pages/calendar/CalendarPage';
 import { NotesPage } from '../pages/notes/NotesPage';
+import { SettingsPage } from '../pages/settings/SettingsPage';
 
 export function AppRoutes() {
   return (
@@ -33,16 +30,8 @@ export function AppRoutes() {
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/tasks" element={<TasksPage />} />
         <Route path="/notes" element={<NotesPage />} />
-        <Route
-          path="/settings"
-          element={
-            <PlaceholderPage
-              title="Settings"
-              description="Configure local-first storage paths, AI model preferences, and application behavior."
-              icon={Settings}
-            />
-          }
-        />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Route>
     </Routes>

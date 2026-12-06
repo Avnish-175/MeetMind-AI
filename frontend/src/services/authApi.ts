@@ -22,6 +22,11 @@ export async function fetchCurrentUser(): Promise<AuthUser> {
   return response.data;
 }
 
+export async function updateCurrentUser(full_name: string): Promise<AuthUser> {
+  const response = await api.patch<AuthUser>('/api/v1/auth/me', { full_name });
+  return response.data;
+}
+
 export function extractAuthErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     if (!error.response) {

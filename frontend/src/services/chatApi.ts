@@ -51,7 +51,8 @@ export async function sendChatMessage(
       content,
       mode,
       meeting_id: mode === 'meeting' ? meetingId : null,
-    }
+    },
+    { timeout: 120000 }
   );
   return response.data;
 }

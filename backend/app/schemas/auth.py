@@ -26,6 +26,20 @@ class UserLoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128)
 
 
+class UserUpdateRequest(BaseModel):
+    """Request payload for updating the authenticated user's profile."""
+
+    full_name: str = Field(..., min_length=1, max_length=255)
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Full name must not be empty")
+        return stripped
+
+
 class UserResponse(BaseModel):
     """Safe user profile returned by API endpoints."""
 

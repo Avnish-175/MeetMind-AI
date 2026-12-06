@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.user import User
-from app.schemas.auth import UserLoginRequest, UserRegisterRequest
+from app.schemas.auth import UserLoginRequest, UserRegisterRequest, UserUpdateRequest
 
 
 def normalize_email(email: str) -> str:
@@ -70,3 +70,16 @@ def authenticate_user(db: Session, payload: UserLoginRequest) -> str:
         )
 
     return create_access_token(subject=user.id)
+
+
+def update_user_profile(
+    db: Session,
+    user: User,
+    payload: UserUpdateRequest,
+) -> User:
+    """Update mutable profile fields for the authenticated user."""
+    user.full_name = payload.full_name
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user

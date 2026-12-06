@@ -4,6 +4,7 @@ import {
   fetchCurrentUser,
   loginUser,
   registerUser,
+  updateCurrentUser,
 } from '../services/authApi';
 import {
   clearAccessToken,
@@ -23,6 +24,7 @@ interface AuthState {
   initializeAuth: () => Promise<void>;
   login: (payload: LoginRequest) => Promise<void>;
   register: (payload: RegisterRequest) => Promise<void>;
+  updateProfile: (fullName: string) => Promise<AuthUser>;
   logout: () => void;
   clearError: () => void;
 }
@@ -136,6 +138,12 @@ export const useAuthStore = create<AuthState>((set) => ({
       isLoading: false,
       error: null,
     });
+  },
+
+  updateProfile: async (fullName: string) => {
+    const updatedUser = await updateCurrentUser(fullName);
+    set({ user: updatedUser });
+    return updatedUser;
   },
 
   clearError: () => set({ error: null }),
