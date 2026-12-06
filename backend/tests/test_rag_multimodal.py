@@ -1,30 +1,79 @@
-from unittest.mock import patch
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock, patch
 
 
-def test_rag_chat_user_scoped_and_citation_validation(client, auth_headers):
-    with patch("app.services.chat_service.query_rag") as mock_rag:
-        mock_rag.return_value = {
-            "answer": "The Q3 budget was approved.",
-            "citations": [
-                {
-                    "meeting_id": 1,
-                    "source_type": "transcript",
-                    "timestamp": 120.5,
-                    "snippet": "Q3 budget approved.",
-                }
-            ],
-        }
-        resp = client.post(
-            "/api/v1/chat",
+def test_rag_conversation_and_message_with_citations(client, auth_headers):
+    conv_resp = client.post(
+        "/api/v1/chat/conversations",
+        headers=auth_headers,
+        json={"title": "Q3 Planning Chat"},
+    )
+    assert conv_resp.status_code == 201
+    conversation_id = conv_resp.json()["id"]
+
+    mock_assistant_msg = {
+        "id": 2,
+        "conversation_id": conversation_id,
+        "role": "assistant",
+        "content": "The Q3 budget was approved at 02:00.",
+        "citations": [
+            {
+                "meeting_id": 1,
+                "meeting_title": "Q3 Planning",
+                "source_type": "transcript",
+                "start_time": 120.0,
+                "end_time": 125.0,
+                "snippet": "Q3 budget approved.",
+            }
+        ],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    with patch(
+        "app.api.routes.chat.send_user_message_and_generate_response",
+        new=AsyncMock(return_value=mock_assistant_msg),
+    ) as mock_send:
+        msg_resp = client.post(
+            f"/api/v1/chat/conversations/{conversation_id}/messages",
             headers=auth_headers,
-            json={"message": "What was decided about Q3 budget?"},
+            json={"content": "What was decided about the Q3 budget?", "meeting_id": 1},
         )
-        assert resp.status_code in (200, 404)
+
+    assert msg_resp.status_code == 201
+    data = msg_resp.json()
+    assert data["role"] == "assistant"
+    assert "Q3 budget" in data["content"]
+    assert len(data["citations"]) == 1
+    assert data["citations"][0]["meeting_id"] == 1
+    assert data["citations"][0]["source_type"] == "transcript"
+    mock_send.assert_awaited_once()
+
+
+def test_rag_conversation_ownership_isolation(client, auth_headers, other_auth_headers):
+    conv_resp = client.post(
+        "/api/v1/chat/conversations",
+        headers=auth_headers,
+        json={"title": "Private Conversation"},
+    )
+    assert conv_resp.status_code == 201
+    conversation_id = conv_resp.json()["id"]
+
+    other_get = client.get(
+        f"/api/v1/chat/conversations/{conversation_id}",
+        headers=other_auth_headers,
+    )
+    assert other_get.status_code == 404
 
 
 def test_rag_chat_requires_auth(client):
-    resp = client.post(
-        "/api/v1/chat",
-        json={"message": "What was decided?"},
+    conv_resp = client.post(
+        "/api/v1/chat/conversations",
+        json={"title": "Unauthorized"},
     )
-    assert resp.status_code == 401
+    assert conv_resp.status_code == 401
+
+    msg_resp = client.post(
+        "/api/v1/chat/conversations/1/messages",
+        json={"content": "What was decided?"},
+    )
+    assert msg_resp.status_code == 401
