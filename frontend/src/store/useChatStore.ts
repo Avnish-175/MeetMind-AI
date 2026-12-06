@@ -16,6 +16,7 @@ import {
   sendAgentMessage,
 } from '../services/agentApi';
 import type { PendingAgentAction, ToolExecutionTrace } from '../types/agent';
+import { loadLocalPreferences } from '../services/settingsApi';
 import type {
   ChatMessage,
   ChatMode,
@@ -58,7 +59,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   conversations: [],
   activeConversationId: null,
   currentConversation: null,
-  chatMode: 'general',
+  chatMode: loadLocalPreferences().default_chat_mode,
   selectedMeetingId: null,
   isLoadingConversations: false,
   isLoadingMessages: false,
@@ -274,7 +275,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   clearActiveConversation: () => {
-    set({ activeConversationId: null, currentConversation: null });
+    set({
+      activeConversationId: null,
+      currentConversation: null,
+      chatMode: loadLocalPreferences().default_chat_mode,
+    });
   },
 
   loadPendingActions: async () => {

@@ -1,3 +1,5 @@
+import { loadLocalPreferences } from '../services/settingsApi';
+
 export const MAX_UPLOAD_SIZE_MB = 200;
 export const MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
 
@@ -55,18 +57,35 @@ export function formatFileSize(bytes: number): string {
   return `${value.toFixed(value >= 100 ? 0 : value >= 10 ? 1 : 2)} ${units[unitIndex]}`;
 }
 
+export function getPreferredTimeZone(): string | undefined {
+  const tz = loadLocalPreferences().display_timezone;
+  return tz && tz !== 'system' ? tz : undefined;
+}
+
 export function formatMeetingDate(isoString: string): string {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) {
     return 'Unknown date';
   }
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(date);
+  const timeZone = getPreferredTimeZone();
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      ...(timeZone ? { timeZone } : {}),
+    }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(date);
+  }
 }
 
 export function formatDuration(seconds: number | null): string {

@@ -27,6 +27,7 @@ import {
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useChatStore } from '../../store/useChatStore';
 import { useMeetingStore } from '../../store/useMeetingStore';
+import { loadLocalPreferences } from '../../services/settingsApi';
 import type { ChatMode, CitationItem } from '../../types/chat';
 import { formatTimestamp } from '../../utils/meetingFormat';
 
@@ -128,6 +129,7 @@ export function ChatPage() {
 
   // Poll meetings list if any meeting is currently indexing
   useEffect(() => {
+    if (!loadLocalPreferences().auto_refresh_meetings) return;
     const hasIndexing = meetings.some(
       (m) => m.embedding_status === 'pending' || m.embedding_status === 'processing'
     );

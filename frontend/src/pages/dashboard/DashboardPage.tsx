@@ -24,6 +24,7 @@ import type { Task, TaskSummaryCounts } from '../../types/task';
 import {
   formatDuration,
   formatMeetingDate,
+  getPreferredTimeZone,
   getStatusBadgeInfo,
 } from '../../utils/meetingFormat';
 
@@ -42,19 +43,37 @@ function formatEventTimeRange(event: CalendarEventRecord): string {
   const end = new Date(event.end_datetime);
   if (Number.isNaN(start.getTime())) return 'Scheduled';
 
-  const datePart = new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-  }).format(start);
+  const timeZone = getPreferredTimeZone();
+  const tzOpt = timeZone ? { timeZone } : {};
+
+  let datePart: string;
+  let timeFmt: Intl.DateTimeFormat;
+  try {
+    datePart = new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      ...tzOpt,
+    }).format(start);
+    timeFmt = new Intl.DateTimeFormat(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+      ...tzOpt,
+    });
+  } catch {
+    datePart = new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+    }).format(start);
+    timeFmt = new Intl.DateTimeFormat(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  }
 
   if (event.all_day) {
     return `${datePart} • All day`;
   }
 
-  const timeFmt = new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
   const startTime = timeFmt.format(start);
   const endTime = Number.isNaN(end.getTime()) ? '' : ` – ${timeFmt.format(end)}`;
   return `${datePart}, ${startTime}${endTime}`;

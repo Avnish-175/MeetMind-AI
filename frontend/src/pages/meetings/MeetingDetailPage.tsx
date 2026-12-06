@@ -26,6 +26,7 @@ import { CreateNoteModal } from '../../components/notes/CreateNoteModal';
 import { CreateTaskModal } from '../../components/tasks/CreateTaskModal';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { fetchTasks } from '../../services/taskApi';
+import { loadLocalPreferences } from '../../services/settingsApi';
 import { useCalendarStore } from '../../store/useCalendarStore';
 import { useMeetingStore } from '../../store/useMeetingStore';
 import { useNoteStore } from '../../store/useNoteStore';
@@ -150,7 +151,7 @@ export function MeetingDetailPage() {
 
   // Poll analysis status while processing or pending; stop on completion/failure/unmount
   useEffect(() => {
-    if (!isValidId) {
+    if (!isValidId || !loadLocalPreferences().auto_refresh_meetings) {
       return;
     }
     const status = analysis?.status;
@@ -169,7 +170,11 @@ export function MeetingDetailPage() {
 
   // Poll meeting transcription status while processing
   useEffect(() => {
-    if (!isValidId || selectedMeeting?.processing_status !== 'processing') {
+    if (
+      !isValidId ||
+      !loadLocalPreferences().auto_refresh_meetings ||
+      selectedMeeting?.processing_status !== 'processing'
+    ) {
       return;
     }
 
@@ -206,7 +211,10 @@ export function MeetingDetailPage() {
       return;
     }
 
-    if (videoStatus === 'pending' || videoStatus === 'processing') {
+    if (
+      loadLocalPreferences().auto_refresh_meetings &&
+      (videoStatus === 'pending' || videoStatus === 'processing')
+    ) {
       wasExtractingFramesRef.current = true;
       const intervalId = window.setInterval(() => {
         void loadMeetingById(numericId, true);
@@ -248,7 +256,10 @@ export function MeetingDetailPage() {
       return;
     }
 
-    if (visualStatus === 'pending' || visualStatus === 'processing') {
+    if (
+      loadLocalPreferences().auto_refresh_meetings &&
+      (visualStatus === 'pending' || visualStatus === 'processing')
+    ) {
       wasAnalyzingVisualsRef.current = true;
       const intervalId = window.setInterval(() => {
         void loadMeetingById(numericId, true);
@@ -281,7 +292,10 @@ export function MeetingDetailPage() {
       return;
     }
 
-    if (fusionStatus === 'pending' || fusionStatus === 'processing') {
+    if (
+      loadLocalPreferences().auto_refresh_meetings &&
+      (fusionStatus === 'pending' || fusionStatus === 'processing')
+    ) {
       wasFusingRef.current = true;
       const intervalId = window.setInterval(() => {
         void loadMeetingById(numericId, true);
@@ -319,7 +333,11 @@ export function MeetingDetailPage() {
   // Poll embedding indexing status while pending or processing
   useEffect(() => {
     const embStatus = selectedMeeting?.embedding_status;
-    if (!isValidId || (embStatus !== 'pending' && embStatus !== 'processing')) {
+    if (
+      !isValidId ||
+      !loadLocalPreferences().auto_refresh_meetings ||
+      (embStatus !== 'pending' && embStatus !== 'processing')
+    ) {
       return;
     }
 

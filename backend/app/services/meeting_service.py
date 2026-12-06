@@ -16,6 +16,7 @@ from app.services.media_service import (
 )
 from app.services.storage_service import delete_stored_file, save_upload_file
 from app.services.transcription_service import TranscriptionError, transcribe_audio
+from app.services.vector_store_service import delete_meeting_embeddings
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +109,14 @@ def delete_user_meeting(db: Session, meeting_id: int, user_id: int) -> None:
 
     delete_stored_file(storage_path)
     delete_meeting_frames_dir(meeting_id)
+    try:
+        delete_meeting_embeddings(meeting_id=meeting_id, user_id=user_id)
+    except Exception as exc:
+        logger.warning(
+            "Failed to clean up ChromaDB embeddings for deleted meeting ID=%d: %s",
+            meeting_id,
+            exc,
+        )
 
 
 def start_meeting_transcription(db: Session, meeting_id: int, user_id: int) -> Meeting:
