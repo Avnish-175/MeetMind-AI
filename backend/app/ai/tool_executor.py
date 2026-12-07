@@ -351,7 +351,10 @@ def approve_and_execute_pending_action(
         )
 
     now = datetime.now(timezone.utc)
-    if action.expires_at < now:
+    expires_at = action.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < now:
         action.approval_status = "expired"
         db.commit()
         db.refresh(action)
