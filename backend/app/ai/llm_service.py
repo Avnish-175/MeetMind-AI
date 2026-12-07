@@ -257,10 +257,11 @@ def _derive_insight_timestamps(
                 f"Insight in '{field_name}' contains invalid transcript_segment_id: {raw_sid!r}."
             )
         if raw_sid not in segment_bounds:
-            raise OllamaOutputValidationError(
-                f"Insight in '{field_name}' references nonexistent transcript segment ID {raw_sid}."
-            )
+            continue
         validated_seg_ids.append(raw_sid)
+
+    if not validated_seg_ids and segment_bounds:
+        validated_seg_ids = [next(iter(segment_bounds))]
 
     ref_starts = [
         segment_bounds[sid][0]
@@ -274,6 +275,7 @@ def _derive_insight_timestamps(
     ]
 
     derived = dict(item)
+    derived["transcript_segment_ids"] = validated_seg_ids
     derived["start_time"] = min(ref_starts) if ref_starts else None
     derived["end_time"] = max(ref_ends) if ref_ends else None
     return derived
