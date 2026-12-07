@@ -11,6 +11,7 @@ from app.api.routes.agent import router as agent_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.calendar import router as calendar_router
 from app.api.routes.chat import router as chat_router
+from app.api.routes.live_sessions import router as live_sessions_router
 from app.api.routes.meetings import router as meetings_router
 from app.api.routes.notes import router as notes_router
 from app.api.routes.settings import router as settings_router
@@ -34,6 +35,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(meetings_router)
+app.include_router(live_sessions_router)
 app.include_router(chat_router)
 app.include_router(tasks_router)
 app.include_router(calendar_router)

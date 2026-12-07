@@ -7,6 +7,7 @@ import {
   FileVideo,
   Mic,
   Plus,
+  Radio,
   RefreshCw,
   Search,
   Trash2,
@@ -137,6 +138,14 @@ export function MeetingsPage() {
           </button>
           <button
             type="button"
+            onClick={() => navigate('/meetings/live')}
+            className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-rose-700"
+          >
+            <Radio className="h-4 w-4" />
+            Live Meeting
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setModalInitialMode('record');
               setIsUploadOpen(true);
@@ -144,7 +153,7 @@ export function MeetingsPage() {
             className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50"
           >
             <Mic className="h-4 w-4 text-rose-600" />
-            Record Meeting
+            Record &amp; Upload
           </button>
           <button
             type="button"

@@ -8,7 +8,8 @@
 
 ## Key Features
 
-- **Microphone Recording & Media Upload**: Record meetings directly in the browser via the `MediaRecorder` API (start, pause, resume, stop, and audio playback preview) or upload existing audio/video files (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`, `.mp4`, `.webm`, `.mov`, `.mkv`, `.avi`) for processing.
+- **Live Meeting Capture & Incremental Transcription**: Stream live microphone audio or a shared Chrome/Edge browser meeting tab (Google Meet, Zoom, or Teams) over authenticated WebSockets with single-use tickets. Audio is normalized to 16 kHz mono PCM and transcribed incrementally in ~4-second overlapping windows using the shared local Faster-Whisper model, then saved as a standard WAV meeting and transcript upon finalization.
+- **Record-Then-Upload & Media Upload**: Record meetings directly in the browser via the `MediaRecorder` API (start, pause, resume, stop, and audio playback preview) or upload existing audio/video files (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac`, `.aac`, `.mp4`, `.webm`, `.mov`, `.mkv`, `.avi`) for processing.
 - **Meeting Transcription**: Local speech-to-text powered by Faster-Whisper (`int8` CPU inference) with timestamped transcript segments.
 - **AI Meeting Intelligence & NLP Insights**: Automated summaries, key points, decisions, action items, deadlines, unresolved questions, plus extracted keywords and named entities generated locally via Ollama and spaCy/NLP pipelines.
 - **Visual Understanding & Multimodal Fusion**: Extracts video frames with FFmpeg, analyzes visual content with vision-language models, and fuses audio + visual context into unified multimodal insights.
@@ -157,9 +158,12 @@ The frontend runs at `http://localhost:5173`.
 
 ## Current Limitations & Hardware Requirements
 
-- **Record-Then-Upload Audio**: Browser microphone recording captures audio locally and uploads it upon completion to reuse the standard FFmpeg + Faster-Whisper pipeline; real-time streaming transcription is not implemented.
-- **Browser Recording Requirements**: In-browser microphone recording requires a browser supporting the `MediaRecorder` API and a secure context (`localhost` or HTTPS).
+- **Live Transcription Latency (Windowed Faster-Whisper)**: Live Meeting mode buffers 16 kHz mono PCM audio into ~4-second overlapping windows and runs local Faster-Whisper (`small`, `int8` CPU) incrementally. Expect a few seconds of latency per update rather than word-by-word streaming ASR.
+- **Live Transcription vs. Post-Meeting AI Analysis**: Live sessions focus solely on audio capture and incremental transcription so CPU/RAM stay within 8 GB laptop limits. Full AI summaries, key points, decisions, action items, NLP insights, and ChromaDB RAG indexing are triggered only after you stop and finalize the session.
+- **External Meeting Capture Limitations**: Browser-tab capture uses `getDisplayMedia` in Chrome or Edge. You must explicitly select your Google Meet, Zoom, or Teams browser tab and enable **"Share tab audio"** (tab audio availability depends on browser and OS support). MeetMind AI does **not** connect bots or use automatic Google Meet/Zoom/Teams API integrations.
+- **Browser Permissions & Context**: Both live capture and record-then-upload require a secure context (`localhost` or HTTPS) and explicit browser microphone/screen-share permissions.
+- **Single-Node Session State**: Live session state and WebSocket tickets are process-local in the FastAPI backend (designed for single-node local deployment without Redis).
 - **No Speaker Diarization or Sentiment Analysis**: Transcripts are segmented by timestamp without speaker separation or sentiment scoring in this release.
 - **Local AI Hardware**: Running `qwen2.5:1.5b`, `qwen2.5vl:3b`, and Faster-Whisper (`small`, `int8`) locally requires at least **8–16 GB RAM**; vision-language frame analysis is significantly faster with a dedicated GPU.
-- **Single-Node Local Storage**: Uploaded media, extracted frames, and ChromaDB embeddings are stored on the local filesystem under `storage/` (or `backend/storage/` depending on working directory) and are excluded from Git tracking.
+- **Single-Node Local Storage**: Uploaded media, recorded WAVs, extracted frames, and ChromaDB embeddings are stored on the local filesystem under `storage/` (or `backend/storage/` depending on working directory) and are excluded from Git tracking.
 - **Offline/Local Inference**: Analysis quality and latency depend on the locally pulled Ollama models.

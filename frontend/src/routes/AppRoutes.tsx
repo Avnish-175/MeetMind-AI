@@ -6,6 +6,7 @@ import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { MeetingsPage } from '../pages/meetings/MeetingsPage';
+import { LiveMeetingPage } from '../pages/meetings/LiveMeetingPage';
 import { MeetingDetailPage } from '../pages/meetings/MeetingDetailPage';
 import { ChatPage } from '../pages/chat/ChatPage';
 import { TasksPage } from '../pages/tasks/TasksPage';
@@ -25,6 +26,7 @@ export function AppRoutes() {
         <Route element={<MainLayout />}>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/meetings" element={<MeetingsPage />} />
+        <Route path="/meetings/live" element={<LiveMeetingPage />} />
         <Route path="/meetings/:meetingId" element={<MeetingDetailPage />} />
         <Route path="/chat" element={<ChatPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
