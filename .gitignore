@@ -68,6 +68,18 @@ storage/vector_db/*
 !storage/vector_db/.gitkeep
 storage/frames/*
 !storage/frames/.gitkeep
+backend/storage/*
+!backend/storage/.gitkeep
+backend/storage/uploads/*
+!backend/storage/uploads/.gitkeep
+backend/storage/audio/*
+!backend/storage/audio/.gitkeep
+backend/storage/processed/*
+!backend/storage/processed/.gitkeep
+backend/storage/vector_db/*
+!backend/storage/vector_db/.gitkeep
+backend/storage/frames/*
+!backend/storage/frames/.gitkeep
 
 # Operating System files
 Thumbs.db

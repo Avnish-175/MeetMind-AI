@@ -5,6 +5,7 @@ import {
   Eye,
   FileAudio,
   FileVideo,
+  Mic,
   Plus,
   RefreshCw,
   Search,
@@ -12,7 +13,10 @@ import {
   Video,
 } from 'lucide-react';
 import { DeleteMeetingModal } from '../../components/meetings/DeleteMeetingModal';
-import { UploadMeetingModal } from '../../components/meetings/UploadMeetingModal';
+import {
+  type MeetingModalMode,
+  UploadMeetingModal,
+} from '../../components/meetings/UploadMeetingModal';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMeetingStore } from '../../store/useMeetingStore';
 import type { Meeting } from '../../types/meeting';
@@ -41,6 +45,7 @@ export function MeetingsPage() {
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [modalInitialMode, setModalInitialMode] = useState<MeetingModalMode>('upload');
   const [meetingToDelete, setMeetingToDelete] = useState<Meeting | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -132,7 +137,21 @@ export function MeetingsPage() {
           </button>
           <button
             type="button"
-            onClick={() => setIsUploadOpen(true)}
+            onClick={() => {
+              setModalInitialMode('record');
+              setIsUploadOpen(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50"
+          >
+            <Mic className="h-4 w-4 text-rose-600" />
+            Record Meeting
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setModalInitialMode('upload');
+              setIsUploadOpen(true);
+            }}
             className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700"
           >
             <Plus className="h-4 w-4" />
@@ -473,9 +492,10 @@ export function MeetingsPage() {
         </>
       )}
 
-      {/* Upload Modal */}
+      {/* Upload / Record Modal */}
       <UploadMeetingModal
         isOpen={isUploadOpen}
+        initialMode={modalInitialMode}
         onClose={() => setIsUploadOpen(false)}
         onSuccess={async () => {
           await loadMeetings();
