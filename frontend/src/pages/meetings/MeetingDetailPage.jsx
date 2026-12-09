@@ -14,6 +14,7 @@ import {
   Info,
   Loader2,
   MessageSquareText,
+  Search,
   Trash2,
 } from 'lucide-react';
 import { DeleteMeetingModal } from '../../components/meetings/DeleteMeetingModal';
@@ -94,6 +95,7 @@ export function MeetingDetailPage() {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
   const [highlightedSegmentId, setHighlightedSegmentId] = useState(null);
+  const [transcriptQuery, setTranscriptQuery] = useState('');
   const [requestedFrameId, setRequestedFrameId] = useState(null);
   const [highlightedInsightId, setHighlightedInsightId] = useState(null);
 
@@ -864,33 +866,51 @@ export function MeetingDetailPage() {
               : 'No transcript available yet. Click "Transcribe Meeting" above to generate timestamped segments.'}
           </div>
         ) : (
-          <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
-            {transcript.segments.map((segment) => {
-              const isHighlighted = highlightedSegmentId === segment.id;
-              return (
-                <div
-                  key={segment.id}
-                  id={`transcript-segment-${segment.id}`}
-                  className={`flex flex-col gap-1 rounded-lg border px-3.5 py-2.5 transition-colors sm:flex-row sm:items-start sm:gap-3 ${
-                    isHighlighted
-                      ? 'border-indigo-400 bg-indigo-50/80 ring-2 ring-indigo-300'
-                      : 'border-slate-100 bg-slate-50/60 hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="flex shrink-0 items-center gap-2 sm:w-36">
-                    <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                      #{segment.id}
-                    </span>
-                    <span className="text-[11px] font-medium text-slate-500">
-                      {formatTimestamp(segment.start)} – {formatTimestamp(segment.end)}
-                    </span>
-                  </div>
-                  <p className="text-sm leading-relaxed text-slate-800">
-                    {segment.text}
-                  </p>
-                </div>
-              );
-            })}
+          <div className="space-y-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={transcriptQuery}
+                onChange={(e) => setTranscriptQuery(e.target.value)}
+                placeholder="Filter transcript segments by keyword..."
+                aria-label="Filter transcript segments"
+                className="saas-input py-1.5 pl-8 text-xs"
+              />
+            </div>
+            <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+              {transcript.segments
+                .filter((segment) => {
+                  const q = transcriptQuery.trim().toLowerCase();
+                  return !q || segment.text.toLowerCase().includes(q);
+                })
+                .map((segment) => {
+                  const isHighlighted = highlightedSegmentId === segment.id;
+                  return (
+                    <div
+                      key={segment.id}
+                      id={`transcript-segment-${segment.id}`}
+                      className={`flex flex-col gap-1.5 rounded-lg border px-3.5 py-2.5 transition-all sm:flex-row sm:items-start sm:gap-4 ${
+                        isHighlighted
+                          ? 'border-indigo-400 bg-indigo-50/90 ring-2 ring-indigo-300/80'
+                          : 'border-slate-100 bg-slate-50/60 hover:border-slate-200 hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex shrink-0 items-center gap-2 sm:w-40">
+                        <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-700">
+                          #{segment.id}
+                        </span>
+                        <span className="text-[11px] font-medium tabular-nums text-slate-500">
+                          {formatTimestamp(segment.start)} – {formatTimestamp(segment.end)}
+                        </span>
+                      </div>
+                      <p className="text-sm leading-relaxed text-slate-800">
+                        {segment.text}
+                      </p>
+                    </div>
+                  );
+                })}
+            </div>
           </div>
         )}
       </section>

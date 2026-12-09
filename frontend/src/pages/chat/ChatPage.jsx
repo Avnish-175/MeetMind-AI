@@ -543,15 +543,16 @@ export function ChatPage() {
                     : 'Ask questions, draft notes, organize meeting plans, or brainstorm. All conversations remain strictly on your local device.'}
                 </p>
 
-                <div className="mt-6 grid w-full gap-2 text-left">
+                <div className="mt-6 grid w-full gap-2 text-left sm:grid-cols-2">
                   {promptSuggestions.map((suggestion, idx) => (
                     <button
                       key={idx}
                       type="button"
                       onClick={() => handleSuggestionClick(suggestion)}
-                      className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/30 hover:text-indigo-900"
+                      className="group flex items-start gap-2.5 rounded-xl border border-slate-200/90 bg-white p-3.5 text-xs leading-relaxed text-slate-700 shadow-2xs transition-all hover:border-indigo-300 hover:bg-indigo-50/30 hover:text-indigo-900"
                     >
-                      💡 {suggestion}
+                      <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-500 transition-transform group-hover:scale-110" />
+                      <span>{suggestion}</span>
                     </button>
                   ))}
                 </div>
@@ -578,8 +579,8 @@ export function ChatPage() {
                         <div
                           className={`group relative rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                             isUser
-                              ? 'bg-indigo-600 text-white rounded-br-xs shadow-xs'
-                              : 'bg-slate-100 text-slate-800 rounded-bl-xs border border-slate-200/80 shadow-2xs'
+                              ? 'rounded-br-xs bg-indigo-600 text-white shadow-xs'
+                              : 'rounded-bl-xs border border-slate-200/90 bg-white text-slate-800 shadow-xs'
                           }`}
                         >
                           {msg.mode === 'meeting' && (
@@ -842,12 +843,12 @@ export function ChatPage() {
 
                 {/* Assistant Generating State */}
                 {isSendingMessage && (
-                  <div className="flex gap-3 justify-start items-center">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-indigo-400 shadow-xs animate-pulse">
-                      <Bot className="h-4 w-4" />
+                  <div className="flex items-center justify-start gap-3">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-indigo-400 shadow-xs">
+                      <Bot className="h-4 w-4 animate-pulse" />
                     </div>
-                    <div className="rounded-2xl rounded-bl-xs border border-slate-200/80 bg-slate-100 px-4 py-3 text-sm text-slate-600 shadow-2xs flex items-center gap-2">
-                      <Sparkles className="h-4 w-4 text-indigo-600 animate-spin" />
+                    <div className="flex items-center gap-2.5 rounded-2xl rounded-bl-xs border border-slate-200/90 bg-white px-4 py-3 text-sm text-slate-600 shadow-xs">
+                      <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
                       <span className="text-xs font-medium">
                         {chatMode === 'meeting'
                           ? 'Searching meeting transcripts & generating grounded answer...'

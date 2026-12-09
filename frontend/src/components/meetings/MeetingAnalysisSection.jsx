@@ -28,7 +28,7 @@ function EvidenceBadges({ item, onJumpToSegment }) {
 
   if (!hasSegments && !hasTimestamps) {
     return (
-      <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+      <span className="text-[11px] text-slate-400">
         No transcript evidence linked
       </span>
     );
@@ -37,7 +37,7 @@ function EvidenceBadges({ item, onJumpToSegment }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {hasTimestamps && (
-        <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+        <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-600">
           <Clock className="h-3 w-3 text-slate-400" />
           {formatTimestamp(item.start_time)}
           {item.end_time !== null ? ` – ${formatTimestamp(item.end_time)}` : ''}
@@ -50,9 +50,9 @@ function EvidenceBadges({ item, onJumpToSegment }) {
             type="button"
             onClick={() => onJumpToSegment(segId)}
             title={`Jump to transcript segment #${segId}`}
-            className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200 transition-colors hover:bg-indigo-100"
+            className="inline-flex items-center rounded bg-indigo-50/80 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-indigo-700 transition-colors hover:bg-indigo-100"
           >
-            Segment #{segId}
+            #{segId}
           </button>
         ))}
     </div>
@@ -213,7 +213,7 @@ export function MeetingAnalysisSection({
         /* Completed Analysis View */
         <div className="space-y-6">
           {/* 1. AI Summary */}
-          <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-5">
+          <div className="rounded-xl border border-indigo-200/70 border-l-4 border-l-indigo-500 bg-indigo-50/30 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                 <Sparkles className="h-4 w-4 text-indigo-600" />
@@ -268,7 +268,7 @@ export function MeetingAnalysisSection({
                 )}
               </div>
             </div>
-            <p className="mt-2 text-sm leading-relaxed text-slate-700">
+            <p className="mt-2.5 text-sm leading-relaxed text-slate-700 whitespace-pre-line">
               {analysis.summary || 'No summary was generated for this meeting.'}
             </p>
           </div>
@@ -390,30 +390,30 @@ export function MeetingAnalysisSection({
                           Open
                         </span>
                       </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                         {item.responsible_person && (
-                          <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5">
-                            <User className="h-3 w-3 text-slate-500" />
+                          <span className="inline-flex items-center gap-1 text-slate-600">
+                            <User className="h-3 w-3 text-slate-400" />
                             {item.responsible_person}
                           </span>
                         )}
                         {item.due_date && (
-                          <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5">
-                            <CalendarClock className="h-3 w-3 text-slate-500" />
-                            Due: {item.due_date}
+                          <span className="inline-flex items-center gap-1 text-slate-600">
+                            <CalendarClock className="h-3 w-3 text-slate-400" />
+                            {item.due_date}
                           </span>
                         )}
                         {item.priority && (
                           <span
-                            className={`rounded px-2 py-0.5 font-medium capitalize ${
+                            className={`font-medium capitalize ${
                               item.priority === 'high'
-                                ? 'bg-rose-50 text-rose-700'
+                                ? 'text-rose-600'
                                 : item.priority === 'medium'
-                                  ? 'bg-amber-50 text-amber-700'
-                                  : 'bg-slate-100 text-slate-600'
+                                  ? 'text-amber-600'
+                                  : 'text-slate-500'
                             }`}
                           >
-                            {item.priority} priority
+                            • {item.priority} priority
                           </span>
                         )}
                       </div>

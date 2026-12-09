@@ -39,6 +39,7 @@ export function MeetingsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [mediaFilter, setMediaFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('newest');
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [modalInitialMode, setModalInitialMode] = useState('upload');
   const [meetingToDelete, setMeetingToDelete] = useState(null);
@@ -60,7 +61,7 @@ export function MeetingsPage() {
 
   const filteredMeetings = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    return meetings.filter((meeting) => {
+    const filtered = meetings.filter((meeting) => {
       if (mediaFilter !== 'all' && meeting.media_type !== mediaFilter) {
         return false;
       }
@@ -79,7 +80,17 @@ export function MeetingsPage() {
         meeting.original_filename.toLowerCase().includes(query)
       );
     });
-  }, [meetings, searchQuery, mediaFilter, statusFilter]);
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'oldest') {
+        return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      }
+      if (sortBy === 'title') {
+        return a.title.localeCompare(b.title);
+      }
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+  }, [meetings, searchQuery, mediaFilter, statusFilter, sortBy]);
 
   const hasActiveFilters =
     searchQuery.trim() !== '' || mediaFilter !== 'all' || statusFilter !== 'all';
@@ -123,7 +134,7 @@ export function MeetingsPage() {
             type="button"
             onClick={() => void loadMeetings()}
             disabled={isLoading}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="saas-btn-secondary"
           >
             <RefreshCw
               className={`h-4 w-4 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
@@ -144,7 +155,7 @@ export function MeetingsPage() {
               setModalInitialMode('record');
               setIsUploadOpen(true);
             }}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50"
+            className="saas-btn-secondary"
           >
             <Mic className="h-4 w-4 text-rose-600" />
             Record &amp; Upload
@@ -155,7 +166,7 @@ export function MeetingsPage() {
               setModalInitialMode('upload');
               setIsUploadOpen(true);
             }}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700"
+            className="saas-btn-primary"
           >
             <Plus className="h-4 w-4" />
             Upload Meeting
@@ -210,7 +221,7 @@ export function MeetingsPage() {
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               aria-label="Filter by processing status"
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="saas-select text-xs font-medium"
             >
               <option value="all">All Statuses</option>
               {statusOptions.map((statusValue) => (
@@ -218,6 +229,18 @@ export function MeetingsPage() {
                   {getStatusBadgeInfo(statusValue).label}
                 </option>
               ))}
+            </select>
+
+            {/* Sort Order */}
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              aria-label="Sort meetings"
+              className="saas-select text-xs font-medium"
+            >
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+              <option value="title">Title (A–Z)</option>
             </select>
           </div>
         </div>
@@ -367,16 +390,17 @@ export function MeetingsPage() {
                             {meeting.media_type}
                           </span>
                         </td>
-                        <td className="px-4 py-4 text-sm whitespace-nowrap text-slate-600">
+                        <td className="px-4 py-4 text-sm whitespace-nowrap tabular-nums text-slate-600">
                           {formatFileSize(meeting.file_size_bytes)}
                         </td>
-                        <td className="px-4 py-4 text-sm whitespace-nowrap text-slate-600">
+                        <td className="px-4 py-4 text-sm whitespace-nowrap tabular-nums text-slate-600">
                           {formatMeetingDate(meeting.created_at)}
                         </td>
                         <td className="px-4 py-4 whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadge.className}`}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadge.className}`}
                           >
+                            <span className={`h-1.5 w-1.5 rounded-full ${statusBadge.dotClass}`} />
                             {statusBadge.label}
                           </span>
                         </td>
@@ -453,8 +477,9 @@ export function MeetingsPage() {
                       </div>
                     </Link>
                     <span
-                      className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadge.className}`}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadge.className}`}
                     >
+                      <span className={`h-1.5 w-1.5 rounded-full ${statusBadge.dotClass}`} />
                       {statusBadge.label}
                     </span>
                   </div>

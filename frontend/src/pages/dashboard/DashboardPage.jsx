@@ -196,13 +196,17 @@ export function DashboardPage() {
   return (
     <div className="space-y-8">
       {/* Welcome Heading & Quick Actions */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="saas-card flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200/80">
+            <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+            Workspace Overview
+          </div>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
             {user?.full_name ? `Welcome back, ${user.full_name.split(' ')[0]}` : 'Welcome back to MeetMind AI'}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Understand. Organize. Act. Here is a live snapshot of your workspace.
+            Understand. Organize. Act. Here is a live snapshot of your meetings, tasks, and schedule.
           </p>
         </div>
 
@@ -211,27 +215,27 @@ export function DashboardPage() {
             type="button"
             onClick={() => void loadDashboard(true)}
             disabled={isLoading || isRefreshing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50 disabled:opacity-50"
+            className="saas-btn-secondary"
             title="Refresh dashboard"
           >
-            <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 text-slate-500 ${isRefreshing ? 'animate-spin' : ''}`} />
             Refresh
           </button>
           <button
             type="button"
-            onClick={() => navigate('/meetings')}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700"
-          >
-            <Plus className="h-4 w-4" />
-            New Meeting
-          </button>
-          <button
-            type="button"
             onClick={() => navigate('/chat')}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50"
+            className="saas-btn-secondary"
           >
             <Bot className="h-4 w-4 text-indigo-600" />
             Ask AI Assistant
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/meetings')}
+            className="saas-btn-primary"
+          >
+            <Plus className="h-4 w-4" />
+            New Meeting
           </button>
         </div>
       </div>
@@ -260,11 +264,13 @@ export function DashboardPage() {
           return (
             <div
               key={stat.label}
-              className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+              className="saas-card-interactive p-5"
             >
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-600">{stat.label}</span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                  {stat.label}
+                </span>
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-100">
                   <Icon className="h-4 w-4" />
                 </div>
               </div>
@@ -275,8 +281,10 @@ export function DashboardPage() {
                 </div>
               ) : (
                 <>
-                  <p className="mt-3 text-2xl font-semibold text-slate-900">{stat.value}</p>
-                  <p className="mt-1 text-xs text-slate-500">{stat.change}</p>
+                  <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-slate-900">
+                    {stat.value}
+                  </p>
+                  <p className="mt-1.5 text-xs font-medium text-slate-500">{stat.change}</p>
                 </>
               )}
             </div>
@@ -329,21 +337,24 @@ export function DashboardPage() {
                     key={meeting.id}
                     type="button"
                     onClick={() => navigate(`/meetings/${meeting.id}`)}
-                    className="flex w-full flex-col gap-2 py-3.5 text-left transition-colors first:pt-0 last:pb-0 hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
+                    className="group -mx-2 flex w-[calc(100%+1rem)] flex-col gap-2 rounded-lg px-2 py-3 text-left transition-colors hover:bg-slate-50 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">{meeting.title}</p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs text-slate-500">
+                      <p className="truncate text-sm font-medium text-slate-900 transition-colors group-hover:text-indigo-600">
+                        {meeting.title}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                         <span>{formatMeetingDate(meeting.created_at)}</span>
-                        <span>•</span>
+                        <span className="text-slate-300">•</span>
                         <span>{formatDuration(meeting.duration_seconds)}</span>
-                        <span>•</span>
+                        <span className="text-slate-300">•</span>
                         <span className="capitalize">{meeting.media_type}</span>
                       </div>
                     </div>
                     <span
-                      className={`inline-flex w-fit shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadge.className}`}
+                      className={`inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadge.className}`}
                     >
+                      <span className={`h-1.5 w-1.5 rounded-full ${statusBadge.dotClass}`} />
                       {statusBadge.label}
                     </span>
                   </button>

@@ -46,7 +46,7 @@ export function NotesPage() {
         <button
           type="button"
           onClick={() => setIsCreateOpen(true)}
-          className="inline-flex w-fit items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-xs hover:bg-indigo-700"
+          className="saas-btn-primary w-fit"
         >
           <Plus className="h-4 w-4" />
           New Note
@@ -80,14 +80,24 @@ export function NotesPage() {
               ))}
             </div>
           ) : notes.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center">
-              <FileText className="h-8 w-8 text-slate-400" />
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-xs">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+                <FileText className="h-5 w-5" />
+              </div>
               <h3 className="mt-3 text-sm font-semibold text-slate-900">
                 No notes found
               </h3>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 max-w-xs text-xs text-slate-500">
                 Create a smart note or save highlights from an analyzed meeting.
               </p>
+              <button
+                type="button"
+                onClick={() => setIsCreateOpen(true)}
+                className="saas-btn-primary mt-4 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Note
+              </button>
             </div>
           ) : (
             notes.map((note) => (

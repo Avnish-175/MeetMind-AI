@@ -127,37 +127,44 @@ export function getStatusBadgeInfo(status) {
       return {
         label: 'Uploaded',
         className: 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200',
+        dotClass: 'bg-sky-500',
       };
     case 'pending':
       return {
         label: 'Pending',
         className: 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200',
+        dotClass: 'bg-slate-400',
       };
     case 'processing':
       return {
         label: 'Processing',
         className: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200',
+        dotClass: 'bg-amber-500 animate-pulse',
       };
     case 'transcribed':
       return {
         label: 'Transcribed',
         className: 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200',
+        dotClass: 'bg-indigo-500',
       };
     case 'completed':
     case 'processed':
       return {
         label: 'Completed',
         className: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200',
+        dotClass: 'bg-emerald-500',
       };
     case 'failed':
       return {
         label: 'Failed',
         className: 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200',
+        dotClass: 'bg-rose-500',
       };
     default:
       return {
         label: status.charAt(0).toUpperCase() + status.slice(1),
         className: 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200',
+        dotClass: 'bg-slate-400',
       };
   }
 }

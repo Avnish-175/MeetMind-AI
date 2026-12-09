@@ -18,10 +18,10 @@ export function NoteCard({
           onSelect(note);
         }
       }}
-      className={`cursor-pointer rounded-xl border p-4 transition-all ${
+      className={`cursor-pointer rounded-xl border p-4 transition-all duration-150 ${
         isSelected
-          ? 'border-indigo-500 bg-indigo-50/30 ring-1 ring-indigo-500'
-          : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs'
+          ? 'border-indigo-500 bg-indigo-50/25 ring-1 ring-indigo-500/80 shadow-xs'
+          : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-xs'
       }`}
     >
       <div className="flex items-start justify-between gap-2">

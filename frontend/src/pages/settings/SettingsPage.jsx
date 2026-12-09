@@ -132,7 +132,7 @@ export function SettingsPage() {
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="saas-input mt-1"
                 placeholder="Your full name"
                 required
               />
@@ -236,7 +236,7 @@ export function SettingsPage() {
                 onChange={(e) =>
                   setPrefs((prev) => ({ ...prev, display_timezone: e.target.value }))
                 }
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="saas-select mt-1 w-full"
               >
                 <option value="system">Browser Local Timezone</option>
                 <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
@@ -262,7 +262,7 @@ export function SettingsPage() {
                     default_chat_mode: e.target.value,
                   }))
                 }
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="saas-select mt-1 w-full"
               >
                 <option value="general">General Chat</option>
                 <option value="meeting">Meeting-Aware RAG</option>

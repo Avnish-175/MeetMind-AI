@@ -74,15 +74,19 @@ export function MonthView({
             <div
               key={idx}
               onClick={() => onSelectDay(cellDate)}
-              className={`min-h-[110px] cursor-pointer p-2 transition-colors hover:bg-slate-50/70 ${
-                inMonth ? 'bg-white' : 'bg-slate-50/60 text-slate-400'
+              className={`min-h-[116px] cursor-pointer p-2 transition-colors ${
+                isToday
+                  ? 'bg-indigo-50/35 ring-1 ring-inset ring-indigo-200/80 hover:bg-indigo-50/50'
+                  : inMonth
+                    ? 'bg-white hover:bg-slate-50/80'
+                    : 'bg-slate-50/60 text-slate-400 hover:bg-slate-100/60'
               }`}
             >
               <div className="flex items-center justify-between">
                 <span
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
                     isToday
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
                       : inMonth
                         ? 'text-slate-800'
                         : 'text-slate-400'
@@ -90,6 +94,11 @@ export function MonthView({
                 >
                   {cellDate.getDate()}
                 </span>
+                {dayEvents.length > 0 && (
+                  <span className="text-[10px] font-medium tabular-nums text-slate-400">
+                    {dayEvents.length}
+                  </span>
+                )}
               </div>
 
               <div className="mt-1.5 space-y-1">
