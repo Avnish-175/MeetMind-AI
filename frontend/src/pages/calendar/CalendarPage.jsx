@@ -87,7 +87,7 @@ export function CalendarPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5">
       <CalendarHeader
         upcomingRemindersCount={upcomingReminders.length}
         onNewEvent={() => {

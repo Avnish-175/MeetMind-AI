@@ -74,7 +74,7 @@ export function MonthView({
             <div
               key={idx}
               onClick={() => onSelectDay(cellDate)}
-              className={`min-h-[116px] cursor-pointer p-2 transition-colors ${
+              className={`min-h-[82px] xl:min-h-[100px] cursor-pointer p-1.5 transition-colors ${
                 isToday
                   ? 'bg-indigo-50/35 ring-1 ring-inset ring-indigo-200/80 hover:bg-indigo-50/50'
                   : inMonth

@@ -194,47 +194,49 @@ export function DashboardPage() {
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {/* Welcome Heading & Quick Actions */}
-      <div className="saas-card flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200/80">
-            <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
-            Workspace Overview
+      <div className="saas-card flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+              {user?.full_name ? `Welcome back, ${user.full_name.split(' ')[0]}` : 'Welcome back to MeetMind AI'}
+            </h1>
+            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200/80">
+              <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+              Workspace Overview
+            </span>
           </div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
-            {user?.full_name ? `Welcome back, ${user.full_name.split(' ')[0]}` : 'Welcome back to MeetMind AI'}
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Understand. Organize. Act. Here is a live snapshot of your meetings, tasks, and schedule.
+          <p className="mt-0.5 text-xs text-slate-600">
+            Understand. Organize. Act. Live snapshot of your meetings, tasks, and schedule.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => void loadDashboard(true)}
             disabled={isLoading || isRefreshing}
-            className="saas-btn-secondary"
+            className="saas-btn-secondary px-3 py-1.5 text-xs"
             title="Refresh dashboard"
           >
-            <RefreshCw className={`h-4 w-4 text-slate-500 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 text-slate-500 ${isRefreshing ? 'animate-spin' : ''}`} />
             Refresh
           </button>
           <button
             type="button"
             onClick={() => navigate('/chat')}
-            className="saas-btn-secondary"
+            className="saas-btn-secondary px-3 py-1.5 text-xs"
           >
-            <Bot className="h-4 w-4 text-indigo-600" />
-            Ask AI Assistant
+            <Bot className="h-3.5 w-3.5 text-indigo-600" />
+            Ask AI
           </button>
           <button
             type="button"
             onClick={() => navigate('/meetings')}
-            className="saas-btn-primary"
+            className="saas-btn-primary px-3.5 py-1.5 text-xs"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             New Meeting
           </button>
         </div>
@@ -258,34 +260,34 @@ export function DashboardPage() {
       )}
 
       {/* Overview Statistic Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
             <div
               key={stat.label}
-              className="saas-card-interactive p-5"
+              className="saas-card-interactive px-4 py-3.5"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                   {stat.label}
                 </span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-100">
-                  <Icon className="h-4 w-4" />
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-100">
+                  <Icon className="h-3.5 w-3.5" />
                 </div>
               </div>
               {isLoading ? (
-                <div className="mt-3 flex items-center gap-2 text-slate-400">
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                  <span className="text-sm">Loading...</span>
+                <div className="mt-2 flex items-center gap-2 text-slate-400">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="text-xs">Loading...</span>
                 </div>
               ) : (
-                <>
-                  <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-slate-900">
+                <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                  <p className="text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
                     {stat.value}
                   </p>
-                  <p className="mt-1.5 text-xs font-medium text-slate-500">{stat.change}</p>
-                </>
+                  <p className="truncate text-[11px] font-medium text-slate-500">{stat.change}</p>
+                </div>
               )}
             </div>
           );
@@ -293,11 +295,11 @@ export function DashboardPage() {
       </div>
 
       {/* Main Content Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Recent Meetings (2 columns wide on lg) */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900">Recent Meetings</h2>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Recent Meetings */}
+        <section className="saas-card p-4 lg:col-span-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900">Recent Meetings</h2>
             <button
               type="button"
               onClick={() => navigate('/meetings')}
@@ -364,10 +366,70 @@ export function DashboardPage() {
           )}
         </section>
 
+        {/* Upcoming Tasks */}
+        <section className="saas-card p-4 lg:col-span-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900">Upcoming Tasks</h2>
+            <button
+              type="button"
+              onClick={() => navigate('/tasks')}
+              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
+            >
+              View tasks <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8 text-xs text-slate-500">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
+              Loading tasks...
+            </div>
+          ) : openTasks.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-5 text-center">
+              <CheckSquare className="mx-auto h-6 w-6 text-slate-400" />
+              <p className="mt-1.5 text-xs font-medium text-slate-900">All caught up!</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                No pending tasks right now.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {openTasks.map((task) => (
+                <button
+                  key={task.id}
+                  type="button"
+                  onClick={() => navigate('/tasks')}
+                  className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-slate-50"
+                >
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <CheckSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-slate-900">{task.title}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                        {task.meeting_title
+                          ? `From: ${task.meeting_title}`
+                          : `Source: ${task.source_type}`}
+                        {task.due_date
+                          ? ` • Due ${new Date(task.due_date).toLocaleDateString()}`
+                          : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${getPriorityBadgeClass(task.priority)}`}
+                  >
+                    {task.priority}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
         {/* Upcoming Events */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900">Upcoming Events</h2>
+        <section className="saas-card p-4 lg:col-span-3">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900">Upcoming Events</h2>
             <button
               type="button"
               onClick={() => navigate('/calendar')}
@@ -378,37 +440,37 @@ export function DashboardPage() {
           </div>
 
           {isLoading ? (
-            <div className="flex items-center justify-center py-10 text-sm text-slate-500">
+            <div className="flex items-center justify-center py-8 text-xs text-slate-500">
               <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
               Loading events...
             </div>
           ) : upcomingEvents.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center">
-              <Calendar className="mx-auto h-7 w-7 text-slate-400" />
-              <p className="mt-2 text-sm font-medium text-slate-900">No upcoming events</p>
-              <p className="mt-1 text-xs text-slate-500">
-                Schedule events from your calendar, meetings, or tasks.
+            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-5 text-center">
+              <Calendar className="mx-auto h-6 w-6 text-slate-400" />
+              <p className="mt-1.5 text-xs font-medium text-slate-900">No upcoming events</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Schedule events from your calendar or meetings.
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {upcomingEvents.map((event) => (
                 <button
                   key={event.id}
                   type="button"
                   onClick={() => navigate('/calendar')}
-                  className="w-full rounded-lg border border-slate-100 bg-slate-50/70 p-3.5 text-left transition-colors hover:border-indigo-200 hover:bg-indigo-50/30"
+                  className="w-full rounded-lg border border-slate-100 bg-slate-50/70 p-2.5 text-left transition-colors hover:border-indigo-200 hover:bg-indigo-50/30"
                 >
-                  <div className="flex items-start gap-3">
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-indigo-600">
-                      <Calendar className="h-4 w-4" />
+                  <div className="flex items-start gap-2.5">
+                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-indigo-600">
+                      <Calendar className="h-3.5 w-3.5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">{event.title}</p>
-                      <p className="mt-0.5 text-xs text-slate-600">
+                      <p className="truncate text-xs font-medium text-slate-900">{event.title}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-600">
                         {formatEventTimeRange(event)}
                       </p>
-                      <p className="mt-1 text-[11px] text-slate-500">
+                      <p className="mt-0.5 truncate text-[10px] text-slate-500">
                         {event.event_type}
                         {event.location ? ` • ${event.location}` : ''}
                       </p>
@@ -420,71 +482,6 @@ export function DashboardPage() {
           )}
         </section>
       </div>
-
-      {/* Upcoming Tasks */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">Upcoming Tasks</h2>
-          <button
-            type="button"
-            onClick={() => navigate('/tasks')}
-            className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
-          >
-            View tasks <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {isLoading ? (
-          <div className="flex items-center justify-center py-8 text-sm text-slate-500">
-            <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-            Loading tasks...
-          </div>
-        ) : openTasks.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center">
-            <CheckSquare className="mx-auto h-7 w-7 text-slate-400" />
-            <p className="mt-2 text-sm font-medium text-slate-900">All caught up!</p>
-            <p className="mt-1 text-xs text-slate-500">
-              No pending tasks. Create a task or convert action items from a meeting.
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {openTasks.map((task) => (
-              <button
-                key={task.id}
-                type="button"
-                onClick={() => navigate('/tasks')}
-                className="flex w-full flex-col gap-2 py-3 text-left transition-colors first:pt-0 last:pb-0 hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex items-start gap-3 min-w-0">
-                  <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-900">{task.title}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {task.meeting_title
-                        ? `From: ${task.meeting_title}`
-                        : `Source: ${task.source_type}`}
-                      {task.due_date
-                        ? ` • Due ${new Date(task.due_date).toLocaleDateString()}`
-                        : ''}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${getPriorityBadgeClass(task.priority)}`}
-                  >
-                    {task.priority}
-                  </span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                    {task.status}
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
     </div>
   );
 }

@@ -97,19 +97,19 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Settings</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Settings</h1>
+        <p className="mt-0.5 text-xs text-slate-600">
           Manage your profile, workspace preferences, and inspect local AI model status.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Profile Information */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="mb-5 flex items-center gap-2.5">
+        <section className="saas-card p-4 sm:p-5">
+          <div className="mb-4 flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
               <UserIcon className="h-4 w-4" />
             </div>
@@ -196,8 +196,8 @@ export function SettingsPage() {
         </section>
 
         {/* Application Preferences */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="mb-5 flex items-center gap-2.5">
+        <section className="saas-card p-4 sm:p-5">
+          <div className="mb-4 flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
               <Globe className="h-4 w-4" />
             </div>
@@ -301,8 +301,8 @@ export function SettingsPage() {
       </div>
 
       {/* Local AI & Ollama Configuration */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <section className="saas-card p-4 sm:p-5">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
               <Cpu className="h-4 w-4" />

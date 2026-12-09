@@ -94,6 +94,7 @@ export function MeetingDetailPage() {
 
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
+  const [activeTab, setActiveTab] = useState('overview');
   const [highlightedSegmentId, setHighlightedSegmentId] = useState(null);
   const [transcriptQuery, setTranscriptQuery] = useState('');
   const [requestedFrameId, setRequestedFrameId] = useState(null);
@@ -318,14 +319,17 @@ export function MeetingDetailPage() {
   ]);
 
   const handleJumpToSegment = useCallback((segmentId) => {
-    const element = document.getElementById(`transcript-segment-${segmentId}`);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setHighlightedSegmentId(segmentId);
-      window.setTimeout(() => {
-        setHighlightedSegmentId((current) => (current === segmentId ? null : current));
-      }, 2500);
-    }
+    setActiveTab('transcript');
+    window.setTimeout(() => {
+      const element = document.getElementById(`transcript-segment-${segmentId}`);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setHighlightedSegmentId(segmentId);
+        window.setTimeout(() => {
+          setHighlightedSegmentId((current) => (current === segmentId ? null : current));
+        }, 2500);
+      }
+    }, 80);
   }, []);
 
   // Poll embedding indexing status while pending or processing
@@ -372,6 +376,7 @@ export function MeetingDetailPage() {
     }
     const frameId = Number(frameParam);
     if (Number.isInteger(frameId) && frameId > 0) {
+      setActiveTab('overview');
       setRequestedFrameId(frameId);
     }
   }, [searchParams]);
@@ -384,6 +389,7 @@ export function MeetingDetailPage() {
     }
     const insightId = Number(insightParam);
     if (Number.isInteger(insightId) && insightId > 0) {
+      setActiveTab('intelligence');
       const timer = window.setTimeout(() => {
         const el = document.getElementById(`multimodal-insight-${insightId}`);
         if (el) {
@@ -492,47 +498,48 @@ export function MeetingDetailPage() {
     isStartingTranscription || selectedMeeting.processing_status === 'processing';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Breadcrumb Back Navigation */}
-      <div>
+      <div className="flex items-center justify-between gap-3">
         <Link
           to="/meetings"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-3.5 w-3.5" />
           Back to Meetings
         </Link>
       </div>
 
       {/* Header Card */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-start gap-4">
+      <div className="saas-card p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3.5">
             <div
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                 isVideo
                   ? 'bg-violet-50 text-violet-600'
                   : 'bg-indigo-50 text-indigo-600'
               }`}
             >
               {isVideo ? (
-                <FileVideo className="h-6 w-6" />
+                <FileVideo className="h-5 w-5" />
               ) : (
-                <FileAudio className="h-6 w-6" />
+                <FileAudio className="h-5 w-5" />
               )}
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">
                   {selectedMeeting.title}
                 </h1>
                 <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadge.className}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadge.className}`}
                 >
+                  <span className={`h-1.5 w-1.5 rounded-full ${statusBadge.dotClass}`} />
                   {statusBadge.label}
                 </span>
               </div>
-              <p className="mt-1.5 text-sm text-slate-600">
+              <p className="mt-0.5 text-xs text-slate-600">
                 {selectedMeeting.description || 'No description provided for this meeting.'}
               </p>
             </div>
@@ -544,99 +551,73 @@ export function MeetingDetailPage() {
               setDeleteError(null);
               setIsDeleteOpen(true);
             }}
-            className="inline-flex w-fit items-center gap-2 rounded-lg border border-rose-200 bg-white px-3.5 py-2 text-sm font-medium text-rose-600 shadow-2xs transition-colors hover:bg-rose-50"
+            className="saas-btn-danger w-fit px-3 py-1.5 text-xs"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="h-3.5 w-3.5" />
             Delete Meeting
           </button>
         </div>
+
+        {/* Organized Tab Navigation */}
+        <div
+          className="mt-4 flex items-center gap-1 border-t border-slate-100 pt-3"
+          role="tablist"
+          aria-label="Meeting sections"
+        >
+          {[
+            { id: 'overview', label: 'Overview' },
+            {
+              id: 'intelligence',
+              label: 'Intelligence',
+              dot: analysis?.status === 'completed',
+            },
+            {
+              id: 'transcript',
+              label: 'Transcript',
+              count: transcript?.segments?.length,
+            },
+          ].map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  isActive
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.dot && (
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isActive ? 'bg-emerald-300' : 'bg-emerald-500'
+                    }`}
+                  />
+                )}
+                {typeof tab.count === 'number' && tab.count > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
+                      isActive
+                        ? 'bg-indigo-500 text-white'
+                        : 'bg-slate-200/80 text-slate-700'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Metadata Grid */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-        <h2 className="text-base font-semibold text-slate-900">Meeting Metadata</h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          File and storage details for this uploaded recording.
-        </p>
-
-        <dl className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-4">
-            <dt className="flex items-center gap-2 text-xs font-medium text-slate-500">
-              {isVideo ? (
-                <FileVideo className="h-3.5 w-3.5 text-violet-500" />
-              ) : (
-                <FileAudio className="h-3.5 w-3.5 text-indigo-500" />
-              )}
-              Media Type
-            </dt>
-            <dd className="mt-1.5 text-sm font-semibold capitalize text-slate-900">
-              {selectedMeeting.media_type}
-            </dd>
-          </div>
-
-          <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-4">
-            <dt className="flex items-center gap-2 text-xs font-medium text-slate-500">
-              <FileText className="h-3.5 w-3.5 text-slate-400" />
-              Original Filename
-            </dt>
-            <dd
-              className="mt-1.5 truncate text-sm font-semibold text-slate-900"
-              title={selectedMeeting.original_filename}
-            >
-              {selectedMeeting.original_filename}
-            </dd>
-          </div>
-
-          <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-4">
-            <dt className="flex items-center gap-2 text-xs font-medium text-slate-500">
-              <HardDrive className="h-3.5 w-3.5 text-slate-400" />
-              File Size
-            </dt>
-            <dd className="mt-1.5 text-sm font-semibold text-slate-900">
-              {formatFileSize(selectedMeeting.file_size_bytes)}
-              <span className="ml-1.5 text-xs font-normal text-slate-500">
-                ({selectedMeeting.file_size_bytes.toLocaleString()} bytes)
-              </span>
-            </dd>
-          </div>
-
-          <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-4">
-            <dt className="flex items-center gap-2 text-xs font-medium text-slate-500">
-              <Calendar className="h-3.5 w-3.5 text-slate-400" />
-              Upload Date
-            </dt>
-            <dd className="mt-1.5 text-sm font-semibold text-slate-900">
-              {formatMeetingDate(selectedMeeting.created_at)}
-            </dd>
-          </div>
-
-          <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-4">
-            <dt className="flex items-center gap-2 text-xs font-medium text-slate-500">
-              <Clock className="h-3.5 w-3.5 text-slate-400" />
-              Duration
-            </dt>
-            <dd className="mt-1.5 text-sm font-semibold text-slate-900">
-              {formatDuration(selectedMeeting.duration_seconds)}
-            </dd>
-          </div>
-
-          <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-4">
-            <dt className="flex items-center gap-2 text-xs font-medium text-slate-500">
-              <Info className="h-3.5 w-3.5 text-slate-400" />
-              MIME Type &amp; ID
-            </dt>
-            <dd className="mt-1.5 text-sm font-semibold text-slate-900">
-              {selectedMeeting.mime_type}
-              <span className="ml-1.5 text-xs font-normal text-slate-500">
-                • #{selectedMeeting.id}
-              </span>
-            </dd>
-          </div>
-        </dl>
-      </section>
-
       {integrationBanner && (
-        <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+        <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
           <span>{integrationBanner}</span>
           <button
             type="button"
@@ -648,124 +629,216 @@ export function MeetingDetailPage() {
         </div>
       )}
 
-      {/* Meeting Intelligence */}
-      <MeetingAnalysisSection
-        analysis={analysis}
-        hasUsableTranscript={hasUsableTranscript}
-        isLoading={isLoadingAnalysis}
-        isStarting={isStartingAnalysis}
-        error={analysisError}
-        onStartAnalysis={() => void triggerAnalysis(selectedMeeting.id)}
-        onJumpToSegment={handleJumpToSegment}
-        createdActionItemIds={createdActionItemIds}
-        onCreateTaskFromActionItem={(item, index) => {
-          const descParts = [];
-          if (item.responsible_person) {
-            descParts.push(`Responsible: ${item.responsible_person}`);
-          }
-          if (item.due_date) {
-            descParts.push(`Mentioned Due Date: ${item.due_date}`);
-          }
-          if (item.transcript_segment_ids?.length) {
-            descParts.push(`Transcript Segments: #${item.transcript_segment_ids.join(', #')}`);
-          }
-          if (item.start_time !== null) {
-            descParts.push(`Timestamp: ${formatTimestamp(item.start_time)}`);
-          }
-          descParts.push(`Source Meeting: ${selectedMeeting.title}`);
+      {/* Overview Tab: Metadata + Video Frames + Visual Understanding */}
+      {activeTab === 'overview' && (
+        <div className="space-y-4">
+          {/* Metadata Grid */}
+          <section className="saas-card p-4 sm:p-5">
+            <h2 className="text-sm font-semibold text-slate-900">Meeting Metadata</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              File and storage details for this uploaded recording.
+            </p>
 
-          const parsedDue =
-            item.due_date && !Number.isNaN(Date.parse(item.due_date))
-              ? new Date(item.due_date).toISOString()
-              : null;
+            <dl className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  {isVideo ? (
+                    <FileVideo className="h-3.5 w-3.5 text-violet-500" />
+                  ) : (
+                    <FileAudio className="h-3.5 w-3.5 text-indigo-500" />
+                  )}
+                  Media Type
+                </dt>
+                <dd className="mt-1 text-sm font-semibold capitalize text-slate-900">
+                  {selectedMeeting.media_type}
+                </dd>
+              </div>
 
-          const priorityMap = {
-            high: 'High',
-            medium: 'Medium',
-            low: 'Low',
-          };
+              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  <FileText className="h-3.5 w-3.5 text-slate-400" />
+                  Original Filename
+                </dt>
+                <dd
+                  className="mt-1 truncate text-sm font-semibold text-slate-900"
+                  title={selectedMeeting.original_filename}
+                >
+                  {selectedMeeting.original_filename}
+                </dd>
+              </div>
 
-          setTaskModalInitials({
-            title: item.text.slice(0, 240),
-            description: descParts.join('\n'),
-            priority: item.priority ? priorityMap[item.priority] : 'Medium',
-            status: 'Todo',
-            due_date: parsedDue,
-            source_type: 'Meeting',
-            meeting_id: selectedMeeting.id,
-            meeting_action_item_id: `action_${index}`,
-          });
-        }}
-        onCreateNoteFromMeeting={(title, content) => {
-          setNoteModalInitials({
-            title: `${selectedMeeting.title} — ${title}`.slice(0, 240),
-            content,
-            note_type: 'Meeting',
-            meeting_id: selectedMeeting.id,
-          });
-        }}
-        onCreateCalendarEventFromMeeting={(title, description) => {
-          const start = new Date(Date.now() + 24 * 60 * 60 * 1000);
-          start.setMinutes(0, 0, 0);
-          const end = new Date(start.getTime() + 60 * 60 * 1000);
-          setEventModalInitials({
-            title: `${selectedMeeting.title}: ${title}`.slice(0, 240),
-            description,
-            start_datetime: start.toISOString(),
-            end_datetime: end.toISOString(),
-            event_type: 'Meeting',
-            source_type: 'Meeting',
-            meeting_id: selectedMeeting.id,
-            reminder_minutes: 15,
-          });
-        }}
-      />
+              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  <HardDrive className="h-3.5 w-3.5 text-slate-400" />
+                  File Size
+                </dt>
+                <dd className="mt-1 text-sm font-semibold tabular-nums text-slate-900">
+                  {formatFileSize(selectedMeeting.file_size_bytes)}
+                  <span className="ml-1.5 text-xs font-normal text-slate-500">
+                    ({selectedMeeting.file_size_bytes.toLocaleString()} bytes)
+                  </span>
+                </dd>
+              </div>
 
-      {/* Video Frame Extraction Section (Video Meetings Only) */}
-      <VideoFramesSection
-        meeting={selectedMeeting}
-        videoFramesData={videoFramesData}
-        isLoading={isLoadingVideoFrames}
-        isStarting={isStartingFrameExtraction}
-        error={videoFramesError}
-        requestedFrameId={requestedFrameId}
-        onTriggerExtraction={() => void triggerFrameExtraction(selectedMeeting.id)}
-      />
+              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                  Upload Date
+                </dt>
+                <dd className="mt-1 text-sm font-semibold tabular-nums text-slate-900">
+                  {formatMeetingDate(selectedMeeting.created_at)}
+                </dd>
+              </div>
 
-      {/* Visual Understanding Section (Video Meetings Only) */}
-      <VisualUnderstandingSection
-        meeting={selectedMeeting}
-        visualAnalysisData={visualAnalysisData}
-        hasExtractedFrames={
-          (videoFramesData?.frames?.length ?? 0) > 0 &&
-          (videoFramesData?.video_processing_status ?? selectedMeeting.video_processing_status) ===
-            'completed'
-        }
-        isLoading={isLoadingVisualAnalysis}
-        isStarting={isStartingVisualAnalysis}
-        error={visualAnalysisError}
-        onTriggerVisualAnalysis={() => void triggerVisualAnalysis(selectedMeeting.id)}
-      />
+              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  <Clock className="h-3.5 w-3.5 text-slate-400" />
+                  Duration
+                </dt>
+                <dd className="mt-1 text-sm font-semibold tabular-nums text-slate-900">
+                  {formatDuration(selectedMeeting.duration_seconds)}
+                </dd>
+              </div>
 
-      {/* Multimodal Understanding Section (Audio + Video Fusion) */}
-      <MultimodalUnderstandingSection
-        meeting={selectedMeeting}
-        fusionData={multimodalFusionData}
-        hasSourceData={
-          hasUsableTranscript ||
-          (visualAnalysisData?.observations?.some((o) => o.analysis_status === 'completed') ??
-            false)
-        }
-        isLoading={isLoadingMultimodalFusion}
-        isStarting={isStartingMultimodalFusion}
-        error={multimodalFusionError}
-        highlightedInsightId={highlightedInsightId}
-        onTriggerFusion={() => void triggerMultimodalFusion(selectedMeeting.id)}
-        onJumpToSegment={handleJumpToSegment}
-      />
+              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <dt className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                  <Info className="h-3.5 w-3.5 text-slate-400" />
+                  MIME Type &amp; ID
+                </dt>
+                <dd className="mt-1 text-sm font-semibold text-slate-900">
+                  {selectedMeeting.mime_type}
+                  <span className="ml-1.5 text-xs font-normal text-slate-500">
+                    • #{selectedMeeting.id}
+                  </span>
+                </dd>
+              </div>
+            </dl>
+          </section>
 
-      {/* Timestamped Transcript Section */}
-      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+          {/* Video Frame Extraction Section (Video Meetings Only) */}
+          <VideoFramesSection
+            meeting={selectedMeeting}
+            videoFramesData={videoFramesData}
+            isLoading={isLoadingVideoFrames}
+            isStarting={isStartingFrameExtraction}
+            error={videoFramesError}
+            requestedFrameId={requestedFrameId}
+            onTriggerExtraction={() => void triggerFrameExtraction(selectedMeeting.id)}
+          />
+
+          {/* Visual Understanding Section (Video Meetings Only) */}
+          <VisualUnderstandingSection
+            meeting={selectedMeeting}
+            visualAnalysisData={visualAnalysisData}
+            hasExtractedFrames={
+              (videoFramesData?.frames?.length ?? 0) > 0 &&
+              (videoFramesData?.video_processing_status ?? selectedMeeting.video_processing_status) ===
+                'completed'
+            }
+            isLoading={isLoadingVisualAnalysis}
+            isStarting={isStartingVisualAnalysis}
+            error={visualAnalysisError}
+            onTriggerVisualAnalysis={() => void triggerVisualAnalysis(selectedMeeting.id)}
+          />
+        </div>
+      )}
+
+      {/* Intelligence Tab */}
+      {activeTab === 'intelligence' && (
+        <div className="space-y-4">
+          <MeetingAnalysisSection
+            analysis={analysis}
+            hasUsableTranscript={hasUsableTranscript}
+            isLoading={isLoadingAnalysis}
+            isStarting={isStartingAnalysis}
+            error={analysisError}
+            onStartAnalysis={() => void triggerAnalysis(selectedMeeting.id)}
+            onJumpToSegment={handleJumpToSegment}
+            createdActionItemIds={createdActionItemIds}
+            onCreateTaskFromActionItem={(item, index) => {
+              const descParts = [];
+              if (item.responsible_person) {
+                descParts.push(`Responsible: ${item.responsible_person}`);
+              }
+              if (item.due_date) {
+                descParts.push(`Mentioned Due Date: ${item.due_date}`);
+              }
+              if (item.transcript_segment_ids?.length) {
+                descParts.push(`Transcript Segments: #${item.transcript_segment_ids.join(', #')}`);
+              }
+              if (item.start_time !== null) {
+                descParts.push(`Timestamp: ${formatTimestamp(item.start_time)}`);
+              }
+              descParts.push(`Source Meeting: ${selectedMeeting.title}`);
+
+              const parsedDue =
+                item.due_date && !Number.isNaN(Date.parse(item.due_date))
+                  ? new Date(item.due_date).toISOString()
+                  : null;
+
+              const priorityMap = {
+                high: 'High',
+                medium: 'Medium',
+                low: 'Low',
+              };
+
+              setTaskModalInitials({
+                title: item.text.slice(0, 240),
+                description: descParts.join('\n'),
+                priority: item.priority ? priorityMap[item.priority] : 'Medium',
+                status: 'Todo',
+                due_date: parsedDue,
+                source_type: 'Meeting',
+                meeting_id: selectedMeeting.id,
+                meeting_action_item_id: `action_${index}`,
+              });
+            }}
+            onCreateNoteFromMeeting={(title, content) => {
+              setNoteModalInitials({
+                title: `${selectedMeeting.title} — ${title}`.slice(0, 240),
+                content,
+                note_type: 'Meeting',
+                meeting_id: selectedMeeting.id,
+              });
+            }}
+            onCreateCalendarEventFromMeeting={(title, description) => {
+              const start = new Date(Date.now() + 24 * 60 * 60 * 1000);
+              start.setMinutes(0, 0, 0);
+              const end = new Date(start.getTime() + 60 * 60 * 1000);
+              setEventModalInitials({
+                title: `${selectedMeeting.title}: ${title}`.slice(0, 240),
+                description,
+                start_datetime: start.toISOString(),
+                end_datetime: end.toISOString(),
+                event_type: 'Meeting',
+                source_type: 'Meeting',
+                meeting_id: selectedMeeting.id,
+                reminder_minutes: 15,
+              });
+            }}
+          />
+
+          <MultimodalUnderstandingSection
+            meeting={selectedMeeting}
+            fusionData={multimodalFusionData}
+            hasSourceData={
+              hasUsableTranscript ||
+              (visualAnalysisData?.observations?.some((o) => o.analysis_status === 'completed') ??
+                false)
+            }
+            isLoading={isLoadingMultimodalFusion}
+            isStarting={isStartingMultimodalFusion}
+            error={multimodalFusionError}
+            highlightedInsightId={highlightedInsightId}
+            onTriggerFusion={() => void triggerMultimodalFusion(selectedMeeting.id)}
+            onJumpToSegment={handleJumpToSegment}
+          />
+        </div>
+      )}
+
+      {/* Transcript Tab */}
+      {activeTab === 'transcript' && (
+        <section className="saas-card space-y-3 p-4 sm:p-5">
         <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
@@ -878,7 +951,7 @@ export function MeetingDetailPage() {
                 className="saas-input py-1.5 pl-8 text-xs"
               />
             </div>
-            <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+            <div className="max-h-[calc(100dvh-22rem)] min-h-[260px] space-y-2 overflow-y-auto pr-1">
               {transcript.segments
                 .filter((segment) => {
                   const q = transcriptQuery.trim().toLowerCase();
@@ -913,7 +986,8 @@ export function MeetingDetailPage() {
             </div>
           </div>
         )}
-      </section>
+        </section>
+      )}
 
       {/* Delete Confirmation Modal */}
       <DeleteMeetingModal

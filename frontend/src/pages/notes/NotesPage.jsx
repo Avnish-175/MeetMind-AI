@@ -33,22 +33,22 @@ export function NotesPage() {
   }, [filters, loadNotes]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
             Smart Notes
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-0.5 text-xs text-slate-600">
             Organize personal notes, pinned references, and structured meeting takeaways.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setIsCreateOpen(true)}
-          className="saas-btn-primary w-fit"
+          className="saas-btn-primary w-fit px-3.5 py-1.5 text-xs"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-3.5 w-3.5" />
           New Note
         </button>
       </div>
@@ -68,8 +68,8 @@ export function NotesPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-3 lg:col-span-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="space-y-2.5 lg:col-span-5 lg:max-h-[calc(100dvh-13rem)] lg:overflow-y-auto lg:pr-1">
           {isLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (

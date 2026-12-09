@@ -220,19 +220,19 @@ export function ChatPage() {
     chatMode === 'meeting' ? MEETING_PROMPT_SUGGESTIONS : GENERAL_PROMPT_SUGGESTIONS;
 
   return (
-    <div className="space-y-4">
+    <div className="flex h-[calc(100dvh-5rem)] flex-col gap-3 lg:h-[calc(100dvh-3rem)]">
       {/* Page Header */}
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex shrink-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
             AI Assistant
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-xs text-slate-500">
             General AI chat and meeting-aware Q&amp;A running locally on your hardware.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
             <Cpu className="h-3 w-3" />
             qwen2.5:1.5b (Local Ollama)
@@ -241,7 +241,7 @@ export function ChatPage() {
       </div>
 
       {/* Main Chat Layout Container */}
-      <div className="relative flex h-[calc(100vh-13.5rem)] min-h-[540px] overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
         {/* Left Sidebar: Conversations List */}
         <aside
           className={`absolute inset-y-0 left-0 z-20 flex w-full flex-col border-r border-slate-200 bg-slate-50/80 transition-transform duration-200 ease-in-out md:static md:w-80 md:translate-x-0 ${

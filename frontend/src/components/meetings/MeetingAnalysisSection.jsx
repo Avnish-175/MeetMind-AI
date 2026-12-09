@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -6,6 +7,7 @@ import {
   CalendarPlus,
   CheckCircle2,
   CheckSquare,
+  ChevronDown,
   Clock,
   FilePlus2,
   HelpCircle,
@@ -72,14 +74,15 @@ export function MeetingAnalysisSection({
   onCreateNoteFromMeeting,
   onCreateCalendarEventFromMeeting,
 }) {
+  const [isNlpOpen, setIsNlpOpen] = useState(false);
   const isProcessing =
     isStarting || analysis?.status === 'processing' || analysis?.status === 'pending';
   const statusBadge = analysis ? getStatusBadgeInfo(analysis.status) : null;
 
   return (
-    <section className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+    <section className="saas-card space-y-4 p-4 sm:p-5">
       {/* Header & Action */}
-      <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
@@ -211,9 +214,9 @@ export function MeetingAnalysisSection({
         </div>
       ) : (
         /* Completed Analysis View */
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* 1. AI Summary */}
-          <div className="rounded-xl border border-indigo-200/70 border-l-4 border-l-indigo-500 bg-indigo-50/30 p-5">
+          <div className="rounded-xl border border-indigo-200/70 border-l-4 border-l-indigo-500 bg-indigo-50/30 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                 <Sparkles className="h-4 w-4 text-indigo-600" />
@@ -274,9 +277,9 @@ export function MeetingAnalysisSection({
           </div>
 
           {/* 2. Key Points & 3. Decisions */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Key Points */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-5">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                   <Lightbulb className="h-4 w-4 text-amber-500" />
@@ -311,7 +314,7 @@ export function MeetingAnalysisSection({
             </div>
 
             {/* Decisions */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-5">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -360,7 +363,7 @@ export function MeetingAnalysisSection({
           </div>
 
           {/* 4. Action Items */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-5">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                 <CheckSquare className="h-4 w-4 text-indigo-600" />
@@ -450,9 +453,9 @@ export function MeetingAnalysisSection({
           </div>
 
           {/* 5. Deadlines & 6. Unresolved Questions */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Deadlines */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-5">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                   <CalendarClock className="h-4 w-4 text-rose-600" />
@@ -502,7 +505,7 @@ export function MeetingAnalysisSection({
             </div>
 
             {/* Unresolved Questions */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-5">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                   <HelpCircle className="h-4 w-4 text-violet-600" />
@@ -543,28 +546,45 @@ export function MeetingAnalysisSection({
             </div>
           </div>
 
-          {/* 7. NLP Insights */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* 7. NLP Insights (Collapsible Secondary Section) */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+            <button
+              type="button"
+              onClick={() => setIsNlpOpen((prev) => !prev)}
+              aria-expanded={isNlpOpen}
+              className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
+            >
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                 <Brain className="h-4 w-4 text-indigo-600" />
                 <h3>NLP Insights</h3>
+                {analysis.nlp_insights && (
+                  <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                    {analysis.nlp_insights.entities.length} entities •{' '}
+                    {analysis.nlp_insights.keywords.length} keywords
+                  </span>
+                )}
               </div>
-              {analysis.nlp_insights?.metadata && (
-                <span className="rounded-md bg-slate-200/70 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
-                  {analysis.nlp_insights.metadata.nlp_pipeline} •{' '}
-                  {analysis.nlp_insights.metadata.total_sentences} sentences •{' '}
-                  {analysis.nlp_insights.metadata.total_tokens} tokens
-                </span>
-              )}
-            </div>
+              <div className="flex items-center gap-2">
+                {analysis.nlp_insights?.metadata && (
+                  <span className="hidden rounded-md bg-slate-200/70 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 sm:inline-block">
+                    {analysis.nlp_insights.metadata.nlp_pipeline} •{' '}
+                    {analysis.nlp_insights.metadata.total_sentences} sentences
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-4 w-4 text-slate-500 transition-transform duration-150 ${
+                    isNlpOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </div>
+            </button>
 
-            {!analysis.nlp_insights ? (
+            {isNlpOpen && (!analysis.nlp_insights ? (
               <p className="mt-3 text-xs text-slate-500">
                 No NLP linguistic insights available for this analysis.
               </p>
             ) : (
-              <div className="mt-4 space-y-4">
+              <div className="mt-4 space-y-4 border-t border-slate-200/70 pt-3">
                 {analysis.nlp_insights.metadata.warning && (
                   <div
                     role="status"
@@ -657,7 +677,7 @@ export function MeetingAnalysisSection({
                   </div>
                 </div>
               </div>
-            )}
+            ))}
           </div>
         </div>
       )}

@@ -117,14 +117,14 @@ export function MeetingsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Page Heading & Actions */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
             Meetings
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-0.5 text-xs text-slate-600">
             Upload, organize, and manage your local audio and video meeting recordings.
           </p>
         </div>
@@ -175,18 +175,18 @@ export function MeetingsPage() {
       </div>
 
       {/* Search & Filters */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="saas-card p-3">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           {/* Search Input */}
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by meeting title, description, or filename..."
               aria-label="Search meetings"
-              className="block w-full rounded-lg border border-slate-200 bg-slate-50/60 py-2 pr-3 pl-9 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="saas-input py-1.5 pl-8 text-xs"
             />
           </div>
 
@@ -328,22 +328,22 @@ export function MeetingsPage() {
               <table className="min-w-full divide-y divide-slate-200 text-left">
                 <thead className="bg-slate-50/80">
                   <tr>
-                    <th className="px-5 py-3.5 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                    <th className="px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                       Meeting
                     </th>
-                    <th className="px-4 py-3.5 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                    <th className="px-3.5 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                       Media Type
                     </th>
-                    <th className="px-4 py-3.5 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                    <th className="px-3.5 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                       File Size
                     </th>
-                    <th className="px-4 py-3.5 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                    <th className="px-3.5 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                       Uploaded
                     </th>
-                    <th className="px-4 py-3.5 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                    <th className="px-3.5 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                       Status
                     </th>
-                    <th className="px-5 py-3.5 text-right text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                    <th className="px-4 py-2.5 text-right text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                       Actions
                     </th>
                   </tr>
@@ -357,13 +357,13 @@ export function MeetingsPage() {
                         key={meeting.id}
                         className="transition-colors hover:bg-slate-50/70"
                       >
-                        <td className="px-5 py-4">
+                        <td className="px-4 py-2.5">
                           <Link
                             to={`/meetings/${meeting.id}`}
-                            className="group flex items-start gap-3"
+                            className="group flex items-center gap-2.5"
                           >
                             <div
-                              className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
                                 isVideo
                                   ? 'bg-violet-50 text-violet-600'
                                   : 'bg-indigo-50 text-indigo-600'
@@ -379,32 +379,32 @@ export function MeetingsPage() {
                               <p className="truncate text-sm font-medium text-slate-900 group-hover:text-indigo-600">
                                 {meeting.title}
                               </p>
-                              <p className="mt-0.5 truncate text-xs text-slate-500">
+                              <p className="truncate text-[11px] text-slate-500">
                                 {meeting.original_filename}
                               </p>
                             </div>
                           </Link>
                         </td>
-                        <td className="px-4 py-4 whitespace-nowrap">
-                          <span className="inline-flex items-center rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-700">
+                        <td className="px-3.5 py-2.5 whitespace-nowrap">
+                          <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium capitalize text-slate-700">
                             {meeting.media_type}
                           </span>
                         </td>
-                        <td className="px-4 py-4 text-sm whitespace-nowrap tabular-nums text-slate-600">
+                        <td className="px-3.5 py-2.5 text-xs whitespace-nowrap tabular-nums text-slate-600">
                           {formatFileSize(meeting.file_size_bytes)}
                         </td>
-                        <td className="px-4 py-4 text-sm whitespace-nowrap tabular-nums text-slate-600">
+                        <td className="px-3.5 py-2.5 text-xs whitespace-nowrap tabular-nums text-slate-600">
                           {formatMeetingDate(meeting.created_at)}
                         </td>
-                        <td className="px-4 py-4 whitespace-nowrap">
+                        <td className="px-3.5 py-2.5 whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadge.className}`}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${statusBadge.className}`}
                           >
                             <span className={`h-1.5 w-1.5 rounded-full ${statusBadge.dotClass}`} />
                             {statusBadge.label}
                           </span>
                         </td>
-                        <td className="px-5 py-4 text-right whitespace-nowrap">
+                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
