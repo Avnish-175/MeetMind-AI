@@ -88,7 +88,7 @@ A migration run is considered complete and clean only when:
 2. `Invalid records: 0`
 3. `Conflicting records: 0`
 4. `Failed records: 0`
-5. `Migration status: COMPLETE / CLEAN` and exit code `0`.
+5. `Migration status: COMPLETE / CLEAN` (for `--execute`) or `DRY-RUN CLEAN / READY` (for dry-run), and exit code `0`.
 
 ---
 
@@ -97,8 +97,9 @@ A migration run is considered complete and clean only when:
 ChromaDB data (`storage/vector_db/chroma`) and `chromadb` in `backend/requirements.txt` are preserved untouched. If you need to roll back temporarily to ChromaDB:
 
 1. Replace `backend/app/services/vector_store_service.py` with the preserved legacy module `backend/app/services/vector_store_chroma_legacy.py` (or restore it via `git`).
-2. Restart the FastAPI backend so `indexing_service.py`, `rag_service.py`, and `meeting_service.py` route vector operations back to ChromaDB.
-3. Do **not** drop `meeting_chunks` unless you intend to discard PostgreSQL vector data; keeping the table allows re-attempting or auditing the migration without data loss.
+2. **Signature compatibility:** `backend/app/services/indexing_service.py` passes `db=db` to `get_meeting_chunk_count(...)` and `atomic_replace_meeting_embeddings(...)`, whereas `vector_store_chroma_legacy.py` does not accept `db` in those two functions (`rag_service.py` and `meeting_service.py` already pass `db=db` to `search_similar_embeddings` and `delete_meeting_embeddings`, which `vector_store_chroma_legacy.py` accepts). After restoring `vector_store_service.py` from `vector_store_chroma_legacy.py`, add an unused `db: Any = None` parameter to `get_meeting_chunk_count` and `atomic_replace_meeting_embeddings` in `vector_store_service.py` (or remove `db=db` from those two call sites in `indexing_service.py`).
+3. Restart the FastAPI backend so `indexing_service.py`, `rag_service.py`, and `meeting_service.py` route vector operations back to ChromaDB.
+4. Do **not** drop `meeting_chunks` unless you intend to discard PostgreSQL vector data; keeping the table allows re-attempting or auditing the migration without data loss.
 
 ---
 

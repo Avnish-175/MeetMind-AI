@@ -64,6 +64,8 @@ class MigrationReport:
     invalid_records: list[RecordIssue] = field(default_factory=list)
     conflicting_records: list[RecordIssue] = field(default_factory=list)
     failed_records: list[RecordIssue] = field(default_factory=list)
+    seen_source_ids: set[str] = field(default_factory=set, repr=False)
+    seen_source_triplets: set[tuple[int, int, int]] = field(default_factory=set, repr=False)
 
     @property
     def invalid_count(self) -> int:
@@ -255,8 +257,6 @@ def _process_batch(
 ) -> None:
     """Validate, verify ownership, detect conflicts, and insert a single batch."""
     validated: list[dict[str, Any]] = []
-    seen_batch_ids: set[str] = set()
-    seen_batch_triplets: set[tuple[int, int, int]] = set()
 
     for idx, (raw_id, raw_doc, raw_meta, raw_emb) in enumerate(
         zip(batch_ids, batch_docs, batch_metas, batch_embs)
@@ -271,17 +271,17 @@ def _process_batch(
             continue
 
         triplet = (record["meeting_id"], record["user_id"], record["chunk_index"])
-        if record["id"] in seen_batch_ids or triplet in seen_batch_triplets:
+        if record["id"] in report.seen_source_ids or triplet in report.seen_source_triplets:
             report.conflicting_records.append(
                 RecordIssue(
                     record_id=record["id"],
                     category="conflict",
-                    reason=f"Duplicate ID or (meeting_id, user_id, chunk_index) {triplet} within source batch.",
+                    reason=f"Duplicate ID or (meeting_id, user_id, chunk_index) {triplet} in source collection.",
                 )
             )
             continue
-        seen_batch_ids.add(record["id"])
-        seen_batch_triplets.add(triplet)
+        report.seen_source_ids.add(record["id"])
+        report.seen_source_triplets.add(triplet)
         validated.append(record)
 
     if not validated:
@@ -421,28 +421,17 @@ def run_migration(*, execute: bool, batch_size: int, fail_fast: bool = False) ->
     report = MigrationReport(dry_run=not execute)
 
     if not os.path.exists(settings.CHROMA_PERSIST_DIRECTORY):
-        logger.warning(
-            "ChromaDB directory '%s' does not exist; 0 source records found.",
-            settings.CHROMA_PERSIST_DIRECTORY,
+        raise FileNotFoundError(
+            f"ChromaDB persistence directory '{settings.CHROMA_PERSIST_DIRECTORY}' does not exist."
         )
-        with SessionLocal() as session:
-            report.initial_pg_count = _get_pg_count(session)
-            report.final_pg_count = report.initial_pg_count
-        return report
 
     client = get_chroma_client()
     try:
         collection = client.get_collection(name=settings.CHROMA_COLLECTION_NAME)
     except Exception as exc:
-        logger.warning(
-            "ChromaDB collection '%s' not found (%s); 0 source records found.",
-            settings.CHROMA_COLLECTION_NAME,
-            exc,
-        )
-        with SessionLocal() as session:
-            report.initial_pg_count = _get_pg_count(session)
-            report.final_pg_count = report.initial_pg_count
-        return report
+        raise RuntimeError(
+            f"ChromaDB collection '{settings.CHROMA_COLLECTION_NAME}' does not exist or could not be accessed: {exc}"
+        ) from exc
 
     report.total_source_records = int(collection.count())
 
@@ -470,11 +459,29 @@ def run_migration(*, execute: bool, batch_size: int, fail_fast: bool = False) ->
             if not batch_ids:
                 break
 
-            batch_docs = page.get("documents") or [None] * len(batch_ids)
-            batch_metas = page.get("metadatas") or [None] * len(batch_ids)
+            batch_docs = page.get("documents")
+            batch_metas = page.get("metadatas")
             batch_embs = page.get("embeddings")
-            if batch_embs is None:
-                batch_embs = [None] * len(batch_ids)
+            if (
+                batch_docs is None
+                or batch_metas is None
+                or batch_embs is None
+                or len(batch_docs) != len(batch_ids)
+                or len(batch_metas) != len(batch_ids)
+                or len(batch_embs) != len(batch_ids)
+            ):
+                msg = (
+                    f"Inconsistent ChromaDB page at offset={offset}: "
+                    f"ids={len(batch_ids)}, "
+                    f"documents={len(batch_docs) if batch_docs is not None else 'None'}, "
+                    f"metadatas={len(batch_metas) if batch_metas is not None else 'None'}, "
+                    f"embeddings={len(batch_embs) if batch_embs is not None else 'None'}."
+                )
+                logger.error(msg)
+                report.failed_records.append(
+                    RecordIssue(record_id=f"<page@{offset}>", category="failed", reason=msg)
+                )
+                break
 
             _process_batch(
                 session=session,
@@ -530,7 +537,11 @@ def _print_report(report: MigrationReport) -> None:
     print(f"Failed records:                                {report.failed_count}")
     print(f"Final PostgreSQL meeting_chunks count:         {report.final_pg_count}")
     print(f"All source records accounted for:              {report.all_accounted_for}")
-    print(f"Migration status:                              {'COMPLETE / CLEAN' if report.is_clean else 'INCOMPLETE / HAS ISSUES'}")
+    if report.dry_run:
+        status_label = "DRY-RUN CLEAN / READY" if report.is_clean else "DRY-RUN INCOMPLETE / HAS ISSUES"
+    else:
+        status_label = "COMPLETE / CLEAN" if report.is_clean else "INCOMPLETE / HAS ISSUES"
+    print(f"Migration status:                              {status_label}")
     print("=" * 72)
 
     all_issues = (
