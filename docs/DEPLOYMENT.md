@@ -12,7 +12,7 @@ Copy the example environment files and configure them for your environment:
 - `DEBUG`: Keep `False` in production.
 
 ## 2. Database & Migrations
-- Ensure PostgreSQL is running and the target database exists.
+- Ensure PostgreSQL is running with the `pgvector` extension (`>= 0.5.0`) available and the target database (`meetmind_db`) exists.
 - Run Alembic migrations from `backend/`:
   ```powershell
   alembic upgrade head
@@ -25,8 +25,8 @@ Copy the example environment files and configure them for your environment:
   - Text/Agent model: `qwen2.5:1.5b` (`OLLAMA_MODEL`)
   - Vision model: `qwen2.5vl:3b` (`OLLAMA_VISION_MODEL`)
 - **Faster-Whisper**: Configured for CPU `int8` (`WHISPER_MODEL_SIZE=small`, `WHISPER_DEVICE=cpu`, `WHISPER_COMPUTE_TYPE=int8`) to fit within 8 GB RAM alongside Ollama.
-- **ChromaDB**: Persists locally to `storage/vector_db/chroma`.
+- **Vector Storage (`pgvector`)**: Stored in PostgreSQL (`meeting_chunks` table with 384-dim `vector` column and HNSW cosine index). ChromaDB is no longer part of the active runtime architecture.
 
 ## 4. Storage & Git Hygiene
-- Uploaded media, extracted frames, and ChromaDB vector data are stored under `storage/` and excluded from Git via `.gitignore`.
+- Uploaded media and extracted frames are stored under `storage/` and excluded from Git via `.gitignore`.
 - Never commit `.env` files or `*.db`/`*.sqlite` files.
