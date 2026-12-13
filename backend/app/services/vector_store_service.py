@@ -1,20 +1,18 @@
 import json
 import logging
 import math
-import os
-import threading
-from typing import Any
+from contextlib import contextmanager
+from typing import Any, Iterator
 
-import chromadb
-from chromadb.api import ClientAPI
-from chromadb.api.models.Collection import Collection
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.database.session import SessionLocal
+from app.models.meeting_chunk import MeetingChunk
 
 logger = logging.getLogger(__name__)
-
-_chroma_client: ClientAPI | None = None
-_chroma_lock = threading.Lock()
 
 
 class VectorStoreError(Exception):
@@ -25,35 +23,28 @@ class VectorValidationError(VectorStoreError, ValueError):
     """Raised when vector dimensions, content, or parameters are invalid."""
 
 
-def get_chroma_client() -> ClientAPI:
-    """Lazily initialize and return the ChromaDB PersistentClient."""
-    global _chroma_client
-    with _chroma_lock:
-        if _chroma_client is None:
-            os.makedirs(settings.CHROMA_PERSIST_DIRECTORY, exist_ok=True)
-            logger.info(
-                "Initializing ChromaDB PersistentClient at '%s'...",
-                settings.CHROMA_PERSIST_DIRECTORY,
-            )
-            _chroma_client = chromadb.PersistentClient(path=settings.CHROMA_PERSIST_DIRECTORY)
-        return _chroma_client
+@contextmanager
+def _session_scope(db: Session | None, *, write: bool) -> Iterator[Session]:
+    """Yield a caller-provided Session (with a savepoint for writes) or manage a local SessionLocal."""
+    if db is not None:
+        if write:
+            with db.begin_nested():
+                yield db
+        else:
+            yield db
+        return
 
-
-def get_meeting_collection() -> Collection:
-    """Retrieve or create the meeting chunks collection configured with cosine distance."""
-    client = get_chroma_client()
+    session = SessionLocal()
     try:
-        return client.get_or_create_collection(
-            name=settings.CHROMA_COLLECTION_NAME,
-            metadata={"hnsw:space": "cosine"},
-        )
-    except Exception as exc:
-        logger.error(
-            "Failed to access ChromaDB collection '%s': %s",
-            settings.CHROMA_COLLECTION_NAME,
-            exc,
-        )
-        raise VectorStoreError(f"Failed to access ChromaDB collection: {exc}") from exc
+        yield session
+        if write:
+            session.commit()
+    except Exception:
+        if write:
+            session.rollback()
+        raise
+    finally:
+        session.close()
 
 
 def _validate_vector(embedding: list[float]) -> list[float]:
@@ -97,26 +88,22 @@ def _serialize_metadata(
     user_id: int,
     chunk_index: int,
     raw_metadata: dict[str, Any] | None = None,
-) -> dict[str, str | int | float | bool]:
-    """Serialize chunk metadata into types accepted by ChromaDB (primitive scalars)."""
-    meta: dict[str, str | int | float | bool] = {
+) -> dict[str, Any]:
+    """Normalize chunk metadata for PostgreSQL JSONB storage."""
+    meta: dict[str, Any] = {
         "meeting_id": int(meeting_id),
         "user_id": int(user_id),
         "chunk_index": int(chunk_index),
     }
     if raw_metadata:
         for k, v in raw_metadata.items():
-            if isinstance(v, (int, float, bool, str)):
+            if v is not None:
                 meta[k] = v
-            elif v is None:
-                continue
-            else:
-                meta[k] = json.dumps(v)
     return meta
 
 
 def _deserialize_metadata(meta: dict[str, Any] | None) -> dict[str, Any]:
-    """Deserialize metadata retrieved from ChromaDB, restoring complex types like segment_ids."""
+    """Deserialize metadata retrieved from PostgreSQL JSONB, restoring complex types if stringified."""
     if not meta:
         return {}
     deserialized: dict[str, Any] = dict(meta)
@@ -128,72 +115,17 @@ def _deserialize_metadata(meta: dict[str, Any] | None) -> dict[str, Any]:
     return deserialized
 
 
-def store_embedding(
-    meeting_id: int,
-    user_id: int,
-    content: str,
-    embedding: list[float],
-    chunk_index: int = 0,
-    metadata: dict[str, Any] | None = None,
-    db: Any = None,
-) -> dict[str, Any]:
-    """Persist a single meeting chunk embedding in ChromaDB."""
-    clean_content = _validate_content(content)
-    clean_vector = _validate_vector(embedding)
-    if chunk_index < 0:
-        raise VectorValidationError("chunk_index must be non-negative.")
-
-    doc_id = f"m_{meeting_id}_u_{user_id}_c_{chunk_index}"
-    chroma_meta = _serialize_metadata(meeting_id, user_id, chunk_index, metadata)
-
-    collection = get_meeting_collection()
-    try:
-        collection.upsert(
-            ids=[doc_id],
-            embeddings=[clean_vector],
-            documents=[clean_content],
-            metadatas=[chroma_meta],
-        )
-        logger.info(
-            "Stored embedding %s in ChromaDB for meeting %d (user %d, chunk %d)",
-            doc_id,
-            meeting_id,
-            user_id,
-            chunk_index,
-        )
-        return {
-            "id": doc_id,
-            "meeting_id": meeting_id,
-            "user_id": user_id,
-            "chunk_index": chunk_index,
-            "content": clean_content,
-        }
-    except Exception as exc:
-        logger.error("Failed to store embedding in ChromaDB: %s", exc)
-        raise VectorStoreError(f"Failed to store embedding in ChromaDB: {exc}") from exc
-
-
-def store_embeddings_batch(
+def _build_chunk_rows(
     meeting_id: int,
     user_id: int,
     items: list[dict[str, Any]],
-    db: Any = None,
-) -> list[str]:
-    """Persist multiple chunk embeddings for a meeting in ChromaDB.
-
-    Each item in `items` must contain:
-      - `content`: str
-      - `embedding`: list[float]
-      - `chunk_index`: int (optional, defaults to item position)
-      - `metadata`: dict[str, Any] | None (optional)
-    """
+) -> list[dict[str, Any]]:
+    """Validate a batch of chunk items and build MeetingChunk row payloads."""
     if not isinstance(items, list) or len(items) == 0:
         raise VectorValidationError("Batch items must be a non-empty list.")
 
-    ids: list[str] = []
-    embeddings: list[list[float]] = []
-    documents: list[str] = []
-    metadatas: list[dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
+    seen_chunk_indices: set[int] = set()
 
     for idx, item in enumerate(items):
         if not isinstance(item, dict):
@@ -201,134 +133,231 @@ def store_embeddings_batch(
         clean_content = _validate_content(item.get("content", ""))
         clean_vector = _validate_vector(item.get("embedding", []))
         chunk_index = item.get("chunk_index", idx)
-        if not isinstance(chunk_index, int) or chunk_index < 0:
+        if isinstance(chunk_index, bool) or not isinstance(chunk_index, int) or chunk_index < 0:
             raise VectorValidationError(
                 f"Invalid chunk_index at batch index {idx}: {chunk_index}"
             )
+        if chunk_index in seen_chunk_indices:
+            raise VectorValidationError(
+                f"Duplicate chunk_index {chunk_index} in batch for meeting {meeting_id}."
+            )
+        seen_chunk_indices.add(chunk_index)
+
         metadata = item.get("metadata")
         if metadata is not None and not isinstance(metadata, dict):
             raise VectorValidationError(
                 f"metadata at batch index {idx} must be a dict or None."
             )
 
-        doc_id = f"m_{meeting_id}_u_{user_id}_c_{chunk_index}"
-        chroma_meta = _serialize_metadata(meeting_id, user_id, chunk_index, metadata)
+        doc_id = f"m_{int(meeting_id)}_u_{int(user_id)}_c_{chunk_index}"
+        chunk_meta = _serialize_metadata(meeting_id, user_id, chunk_index, metadata)
 
-        ids.append(doc_id)
-        embeddings.append(clean_vector)
-        documents.append(clean_content)
-        metadatas.append(chroma_meta)
-
-    collection = get_meeting_collection()
-    try:
-        collection.upsert(
-            ids=ids,
-            embeddings=embeddings,
-            documents=documents,
-            metadatas=metadatas,
+        rows.append(
+            {
+                "id": doc_id,
+                "meeting_id": int(meeting_id),
+                "user_id": int(user_id),
+                "chunk_index": int(chunk_index),
+                "content": clean_content,
+                "embedding": clean_vector,
+                "chunk_metadata": chunk_meta,
+            }
         )
+
+    return rows
+
+
+def _upsert_chunk_rows(session: Session, rows: list[dict[str, Any]]) -> None:
+    """Execute a single PostgreSQL ON CONFLICT DO UPDATE upsert for all chunk rows."""
+    stmt = pg_insert(MeetingChunk).values(rows)
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[MeetingChunk.id],
+        set_={
+            "meeting_id": stmt.excluded.meeting_id,
+            "user_id": stmt.excluded.user_id,
+            "chunk_index": stmt.excluded.chunk_index,
+            "content": stmt.excluded.content,
+            "embedding": stmt.excluded.embedding,
+            "chunk_metadata": stmt.excluded.chunk_metadata,
+        },
+    )
+    session.execute(stmt)
+
+
+def store_embedding(
+    meeting_id: int,
+    user_id: int,
+    content: str,
+    embedding: list[float],
+    chunk_index: int = 0,
+    metadata: dict[str, Any] | None = None,
+    db: Session | None = None,
+) -> dict[str, Any]:
+    """Persist a single meeting chunk embedding in PostgreSQL via pgvector."""
+    clean_content = _validate_content(content)
+    clean_vector = _validate_vector(embedding)
+    if isinstance(chunk_index, bool) or not isinstance(chunk_index, int) or chunk_index < 0:
+        raise VectorValidationError("chunk_index must be a non-negative integer.")
+    if metadata is not None and not isinstance(metadata, dict):
+        raise VectorValidationError("metadata must be a dict or None.")
+
+    doc_id = f"m_{int(meeting_id)}_u_{int(user_id)}_c_{chunk_index}"
+    chunk_meta = _serialize_metadata(meeting_id, user_id, chunk_index, metadata)
+    row = {
+        "id": doc_id,
+        "meeting_id": int(meeting_id),
+        "user_id": int(user_id),
+        "chunk_index": int(chunk_index),
+        "content": clean_content,
+        "embedding": clean_vector,
+        "chunk_metadata": chunk_meta,
+    }
+
+    try:
+        with _session_scope(db, write=True) as session:
+            _upsert_chunk_rows(session, [row])
         logger.info(
-            "Stored %d embeddings in batch in ChromaDB for meeting %d (user %d)",
+            "Stored embedding %s in PostgreSQL for meeting %d (user %d, chunk %d)",
+            doc_id,
+            meeting_id,
+            user_id,
+            chunk_index,
+        )
+        return {
+            "id": doc_id,
+            "meeting_id": int(meeting_id),
+            "user_id": int(user_id),
+            "chunk_index": int(chunk_index),
+            "content": clean_content,
+        }
+    except VectorValidationError:
+        raise
+    except Exception as exc:
+        logger.error("Failed to store embedding in PostgreSQL: %s", exc)
+        raise VectorStoreError(f"Failed to store embedding in PostgreSQL: {exc}") from exc
+
+
+def store_embeddings_batch(
+    meeting_id: int,
+    user_id: int,
+    items: list[dict[str, Any]],
+    db: Session | None = None,
+) -> list[str]:
+    """Persist multiple chunk embeddings for a meeting in PostgreSQL in a single transaction."""
+    rows = _build_chunk_rows(meeting_id=meeting_id, user_id=user_id, items=items)
+    ids = [row["id"] for row in rows]
+
+    try:
+        with _session_scope(db, write=True) as session:
+            _upsert_chunk_rows(session, rows)
+        logger.info(
+            "Stored %d embeddings in batch in PostgreSQL for meeting %d (user %d)",
             len(ids),
             meeting_id,
             user_id,
         )
         return ids
+    except VectorValidationError:
+        raise
     except Exception as exc:
-        logger.error("Failed to store batch embeddings in ChromaDB: %s", exc)
-        raise VectorStoreError(f"Failed to store batch embeddings in ChromaDB: {exc}") from exc
+        logger.error("Failed to store batch embeddings in PostgreSQL: %s", exc)
+        raise VectorStoreError(f"Failed to store batch embeddings in PostgreSQL: {exc}") from exc
 
 
 def delete_meeting_embeddings(
     meeting_id: int,
     user_id: int,
-    db: Any = None,
+    db: Session | None = None,
 ) -> int:
-    """Delete all embeddings for a meeting owned by `user_id` from ChromaDB. Returns count."""
-    collection = get_meeting_collection()
-    where_filter = {
-        "$and": [
-            {"meeting_id": int(meeting_id)},
-            {"user_id": int(user_id)},
-        ]
-    }
+    """Delete all embeddings for a meeting owned by `user_id` from PostgreSQL. Returns count."""
+    stmt = delete(MeetingChunk).where(
+        MeetingChunk.meeting_id == int(meeting_id),
+        MeetingChunk.user_id == int(user_id),
+    )
     try:
-        existing = collection.get(where=where_filter)
-        existing_ids = existing.get("ids", [])
-        if existing_ids:
-            collection.delete(ids=existing_ids)
+        with _session_scope(db, write=True) as session:
+            result = session.execute(stmt)
+            deleted_count = int(result.rowcount or 0)
+        if deleted_count > 0:
             logger.info(
-                "Deleted %d embeddings from ChromaDB for meeting %d (user %d)",
-                len(existing_ids),
+                "Deleted %d embeddings from PostgreSQL for meeting %d (user %d)",
+                deleted_count,
                 meeting_id,
                 user_id,
             )
-            return len(existing_ids)
-        return 0
+        return deleted_count
     except Exception as exc:
-        logger.error("Failed to delete embeddings from ChromaDB: %s", exc)
-        raise VectorStoreError(f"Failed to delete embeddings from ChromaDB: {exc}") from exc
+        logger.error("Failed to delete embeddings from PostgreSQL: %s", exc)
+        raise VectorStoreError(f"Failed to delete embeddings from PostgreSQL: {exc}") from exc
 
 
 def atomic_replace_meeting_embeddings(
     meeting_id: int,
     user_id: int,
     items: list[dict[str, Any]],
+    db: Session | None = None,
 ) -> list[str]:
-    """Atomically upsert new chunk embeddings and clean up any obsolete chunk IDs.
+    """Transactionally replace all chunk embeddings for a meeting in PostgreSQL.
 
-    Validates all data and upserts new chunks before deleting any obsolete chunk IDs
-    from prior runs, ensuring an interrupted or failed indexing attempt does not leave
-    the meeting without searchable vectors.
+    Validates all replacement chunks first, then upserts the new chunks and deletes
+    any stale chunk IDs for the same `(meeting_id, user_id)` inside a single
+    transaction (or savepoint when a caller-owned `db` session is provided).
+    Any failure rolls back the replacement and preserves existing vectors.
     """
-    collection = get_meeting_collection()
-    where_filter = {
-        "$and": [
-            {"meeting_id": int(meeting_id)},
-            {"user_id": int(user_id)},
-        ]
-    }
+    rows = _build_chunk_rows(meeting_id=meeting_id, user_id=user_id, items=items)
+    new_ids = [row["id"] for row in rows]
 
     try:
-        existing = collection.get(where=where_filter)
-        old_ids = set(existing.get("ids", []))
-    except Exception as exc:
-        logger.warning("Could not fetch pre-existing chunk IDs from ChromaDB: %s", exc)
-        old_ids = set()
+        with _session_scope(db, write=True) as session:
+            _upsert_chunk_rows(session, rows)
+            stale_delete_stmt = delete(MeetingChunk).where(
+                MeetingChunk.meeting_id == int(meeting_id),
+                MeetingChunk.user_id == int(user_id),
+                MeetingChunk.id.notin_(new_ids),
+            )
+            stale_result = session.execute(stale_delete_stmt)
+            pruned_count = int(stale_result.rowcount or 0)
 
-    # Store the validated new batch
-    new_ids = store_embeddings_batch(meeting_id=meeting_id, user_id=user_id, items=items)
-
-    # Prune any IDs that were present in a previous run but not in this run
-    stale_ids = list(old_ids - set(new_ids))
-    if stale_ids:
-        try:
-            collection.delete(ids=stale_ids)
+        if pruned_count > 0:
             logger.info(
-                "Pruned %d stale embedding vectors for meeting %d in ChromaDB",
-                len(stale_ids),
+                "Pruned %d stale embedding vectors for meeting %d in PostgreSQL",
+                pruned_count,
                 meeting_id,
             )
-        except Exception as exc:
-            logger.warning("Failed to prune stale IDs from ChromaDB: %s", exc)
-
-    return new_ids
-
-
-def get_meeting_chunk_count(meeting_id: int, user_id: int) -> int:
-    """Return the total number of indexed chunks stored in ChromaDB for a meeting."""
-    try:
-        collection = get_meeting_collection()
-        where_filter = {
-            "$and": [
-                {"meeting_id": int(meeting_id)},
-                {"user_id": int(user_id)},
-            ]
-        }
-        res = collection.get(where=where_filter)
-        return len(res.get("ids", []))
+        return new_ids
+    except VectorValidationError:
+        raise
     except Exception as exc:
-        logger.error("Failed to get chunk count from ChromaDB: %s", exc)
+        logger.error(
+            "Failed atomic replacement of embeddings in PostgreSQL for meeting %d: %s",
+            meeting_id,
+            exc,
+        )
+        raise VectorStoreError(
+            f"Failed atomic replacement of embeddings in PostgreSQL: {exc}"
+        ) from exc
+
+
+def get_meeting_chunk_count(
+    meeting_id: int,
+    user_id: int,
+    db: Session | None = None,
+) -> int:
+    """Return the total number of indexed chunks stored in PostgreSQL for a meeting."""
+    stmt = (
+        select(func.count())
+        .select_from(MeetingChunk)
+        .where(
+            MeetingChunk.meeting_id == int(meeting_id),
+            MeetingChunk.user_id == int(user_id),
+        )
+    )
+    try:
+        with _session_scope(db, write=False) as session:
+            count = session.scalar(stmt)
+        return int(count or 0)
+    except Exception as exc:
+        logger.error("Failed to get chunk count from PostgreSQL: %s", exc)
         return 0
 
 
@@ -337,71 +366,46 @@ def search_similar_embeddings(
     user_id: int,
     top_k: int = 5,
     meeting_id: int | None = None,
-    db: Any = None,
+    db: Session | None = None,
 ) -> list[dict[str, Any]]:
-    """Search for semantically similar meeting chunks using ChromaDB cosine similarity.
+    """Search for semantically similar meeting chunks using pgvector cosine distance.
 
     Always enforces `user_id` ownership filtering. If `meeting_id` is provided,
     results are further restricted to that meeting owned by `user_id`.
     """
     clean_query = _validate_vector(query_embedding)
-    if top_k <= 0:
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
         raise VectorValidationError("top_k must be a positive integer.")
 
-    collection = get_meeting_collection()
+    distance_col = MeetingChunk.embedding.cosine_distance(clean_query).label("distance")
+    stmt = select(MeetingChunk, distance_col).where(
+        MeetingChunk.user_id == int(user_id)
+    )
+    if meeting_id is not None:
+        stmt = stmt.where(MeetingChunk.meeting_id == int(meeting_id))
+
+    stmt = stmt.order_by(distance_col.asc()).limit(int(top_k))
 
     try:
-        total_count = collection.count()
-        if total_count == 0:
-            return []
-
-        if meeting_id is not None:
-            where_filter: dict[str, Any] = {
-                "$and": [
-                    {"user_id": int(user_id)},
-                    {"meeting_id": int(meeting_id)},
-                ]
-            }
-        else:
-            where_filter = {"user_id": int(user_id)}
-
-        effective_k = min(top_k, total_count)
-        query_response = collection.query(
-            query_embeddings=[clean_query],
-            n_results=effective_k,
-            where=where_filter,
-            include=["documents", "metadatas", "distances"],
-        )
+        with _session_scope(db, write=False) as session:
+            rows = session.execute(stmt).all()
     except Exception as exc:
-        logger.error("ChromaDB query failed: %s", exc)
-        raise VectorStoreError(f"ChromaDB query failed: {exc}") from exc
-
-    ids_list = query_response.get("ids", [[]])
-    docs_list = query_response.get("documents", [[]])
-    metas_list = query_response.get("metadatas", [[]])
-    distances_list = query_response.get("distances", [[]])
-
-    if not ids_list or not ids_list[0]:
-        return []
-
-    ids = ids_list[0]
-    docs = docs_list[0] if docs_list else []
-    metas = metas_list[0] if metas_list else []
-    distances = distances_list[0] if distances_list else []
+        logger.error("PostgreSQL vector search failed: %s", exc)
+        raise VectorStoreError(f"PostgreSQL vector search failed: {exc}") from exc
 
     results: list[dict[str, Any]] = []
-    for doc_id, doc, raw_meta, dist in zip(ids, docs, metas, distances):
-        meta = _deserialize_metadata(raw_meta or {})
-        distance = float(dist) if dist is not None else 1.0
-        # Cosine distance in ChromaDB is in [0, 2]; similarity = 1.0 - distance
+    for chunk, raw_distance in rows:
+        meta = _deserialize_metadata(chunk.chunk_metadata)
+        distance = float(raw_distance) if raw_distance is not None else 1.0
+        # pgvector cosine distance is in [0, 2]; similarity = 1.0 - distance
         similarity_score = max(0.0, min(1.0, 1.0 - distance))
 
         results.append(
             {
-                "id": doc_id,
-                "meeting_id": int(meta.get("meeting_id", meeting_id or 0)),
-                "content": str(doc),
-                "chunk_index": int(meta.get("chunk_index", 0)),
+                "id": chunk.id,
+                "meeting_id": int(chunk.meeting_id),
+                "content": str(chunk.content),
+                "chunk_index": int(chunk.chunk_index),
                 "metadata": meta,
                 "similarity_score": similarity_score,
             }

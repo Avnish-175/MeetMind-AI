@@ -83,7 +83,7 @@ def get_meeting_indexing_status(
             detail="Meeting not found.",
         )
 
-    chunk_count = get_meeting_chunk_count(meeting_id=meeting_id, user_id=user_id)
+    chunk_count = get_meeting_chunk_count(meeting_id=meeting_id, user_id=user_id, db=db)
 
     return {
         "meeting_id": meeting.id,
@@ -95,7 +95,7 @@ def get_meeting_indexing_status(
 
 
 def process_meeting_indexing_task(meeting_id: int) -> None:
-    """Background task that chunks the transcript, generates embeddings, and atomically updates ChromaDB.
+    """Background task that chunks the transcript, generates embeddings, and atomically updates PostgreSQL.
 
     Existing embeddings are retained if generation or validation fails, preventing partial or corrupt state.
     """
@@ -147,6 +147,7 @@ def process_meeting_indexing_task(meeting_id: int) -> None:
             meeting_id=meeting.id,
             user_id=meeting.user_id,
             items=items,
+            db=db,
         )
 
         meeting.embedding_status = "completed"
@@ -155,7 +156,7 @@ def process_meeting_indexing_task(meeting_id: int) -> None:
         db.commit()
 
         logger.info(
-            "Successfully indexed %d chunks for meeting %d (user %d) in ChromaDB.",
+            "Successfully indexed %d chunks for meeting %d (user %d) in PostgreSQL.",
             len(stored_ids),
             meeting.id,
             meeting.user_id,

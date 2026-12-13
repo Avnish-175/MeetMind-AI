@@ -97,6 +97,15 @@ def delete_user_meeting(db: Session, meeting_id: int, user_id: int) -> None:
     meeting = get_user_meeting(db, meeting_id, user_id)
     storage_path = meeting.storage_path
 
+    try:
+        delete_meeting_embeddings(meeting_id=meeting_id, user_id=user_id, db=db)
+    except Exception as exc:
+        logger.warning(
+            "Failed to clean up PostgreSQL embeddings for meeting ID=%d before delete: %s",
+            meeting_id,
+            exc,
+        )
+
     db.delete(meeting)
     try:
         db.commit()
@@ -109,14 +118,6 @@ def delete_user_meeting(db: Session, meeting_id: int, user_id: int) -> None:
 
     delete_stored_file(storage_path)
     delete_meeting_frames_dir(meeting_id)
-    try:
-        delete_meeting_embeddings(meeting_id=meeting_id, user_id=user_id)
-    except Exception as exc:
-        logger.warning(
-            "Failed to clean up ChromaDB embeddings for deleted meeting ID=%d: %s",
-            meeting_id,
-            exc,
-        )
 
 
 def start_meeting_transcription(db: Session, meeting_id: int, user_id: int) -> Meeting:
