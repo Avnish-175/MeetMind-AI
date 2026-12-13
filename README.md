@@ -24,7 +24,7 @@
 
 ```mermaid
 flowchart LR
-    UI["React + TypeScript + Vite<br/>(Zustand / Tailwind CSS)"] -->|REST + JWT| API["FastAPI Backend<br/>(/api/v1/*)"]
+    UI["React + JavaScript + Vite<br/>(Zustand / Tailwind CSS)"] -->|REST + JWT| API["FastAPI Backend<br/>(/api/v1/*)"]
     API --> PG["PostgreSQL<br/>(Users, Meetings, Tasks, Calendar, Notes, Agent Actions)"]
     API --> Chroma["ChromaDB<br/>(User-Scoped Vector RAG)"]
     API --> Media["FFmpeg + Faster-Whisper<br/>(Audio & Frame Extraction)"]
