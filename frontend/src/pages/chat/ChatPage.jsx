@@ -77,11 +77,12 @@ export function ChatPage() {
     selectedMeetingId,
     isLoadingConversations,
     isLoadingMessages,
-    isSendingMessage,
+    sendingMessages,
     isCreatingConversation,
     deletingConversationId,
     error,
-    toolExecutions,
+    conversationErrors,
+    toolExecutionsByConversation,
     pendingActions,
     decidingActionId,
     loadConversations,
@@ -140,9 +141,27 @@ export function ChatPage() {
     return () => window.clearInterval(intervalId);
   }, [meetings, loadMeetings]);
 
+  const isCurrentSending = Boolean(
+    activeConversationId ? sendingMessages[activeConversationId] : isCreatingConversation
+  );
+  const activeError =
+    (activeConversationId && conversationErrors[activeConversationId]) || error;
+  const toolExecutions = activeConversationId
+    ? (toolExecutionsByConversation[activeConversationId] ?? [])
+    : [];
+  const visiblePendingActions = useMemo(
+    () =>
+      activeConversationId
+        ? pendingActions.filter(
+            (a) => a.conversation_id === activeConversationId || a.conversation_id == null
+          )
+        : pendingActions.filter((a) => a.conversation_id == null),
+    [pendingActions, activeConversationId]
+  );
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [currentConversation?.messages, isSendingMessage]);
+  }, [currentConversation?.messages, isCurrentSending]);
 
   const selectedMeeting = useMemo(
     () => meetings.find((m) => m.id === selectedMeetingId) ?? null,
@@ -157,11 +176,15 @@ export function ChatPage() {
   const handleSendMessage = async (e) => {
     if (e) e.preventDefault();
     const text = inputMessage.trim();
-    if (!text || isSendingMessage) return;
+    const targetConversationId = activeConversationId;
+    const isTargetSending = targetConversationId
+      ? Boolean(sendingMessages[targetConversationId])
+      : isCreatingConversation;
+    if (!text || isTargetSending) return;
 
     setInputMessage('');
     setShowMobileList(false);
-    await sendMessage(text);
+    await sendMessage(text, targetConversationId);
   };
 
   const handleKeyDown = (e) => {
@@ -289,6 +312,7 @@ export function ChatPage() {
             ) : (
               conversations.map((conv) => {
                 const isActive = conv.id === activeConversationId;
+                const isConvSending = Boolean(sendingMessages[conv.id]);
                 const isDeleting = deletingConversationId === conv.id;
                 const isEditing = editingTitleId === conv.id;
                 const isConfirming = confirmDeleteId === conv.id;
@@ -304,11 +328,15 @@ export function ChatPage() {
                     }`}
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                      <MessageSquare
-                        className={`h-4 w-4 shrink-0 ${
-                          isActive ? 'text-indigo-600' : 'text-slate-400'
-                        }`}
-                      />
+                      {isConvSending ? (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600" />
+                      ) : (
+                        <MessageSquare
+                          className={`h-4 w-4 shrink-0 ${
+                            isActive ? 'text-indigo-600' : 'text-slate-400'
+                          }`}
+                        />
+                      )}
 
                       {isEditing ? (
                         <form
@@ -748,9 +776,9 @@ export function ChatPage() {
                   </div>
                 )}
 
-                {chatMode === 'agent' && pendingActions.length > 0 && (
+                {chatMode === 'agent' && visiblePendingActions.length > 0 && (
                   <div className="space-y-3">
-                    {pendingActions.map((action) => {
+                    {visiblePendingActions.map((action) => {
                       const isDeciding = decidingActionId === action.id;
                       const isPending = action.approval_status === 'pending';
                       return (
@@ -842,7 +870,7 @@ export function ChatPage() {
                 )}
 
                 {/* Assistant Generating State */}
-                {isSendingMessage && (
+                {isCurrentSending && (
                   <div className="flex items-center justify-start gap-3">
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-indigo-400 shadow-xs">
                       <Bot className="h-4 w-4 animate-pulse" />
@@ -863,15 +891,15 @@ export function ChatPage() {
           </div>
 
           {/* Error Banner */}
-          {error && (
+          {activeError && (
             <div className="mx-4 mb-2 flex items-center justify-between rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 ring-1 ring-inset ring-rose-600/20">
               <div className="flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-                <span>{error}</span>
+                <span>{activeError}</span>
               </div>
               <button
                 type="button"
-                onClick={clearError}
+                onClick={() => clearError(activeConversationId)}
                 className="rounded-md p-1 hover:bg-rose-100 text-rose-600"
                 aria-label="Dismiss error"
               >
@@ -889,7 +917,7 @@ export function ChatPage() {
                 onChange={(e) => setInputMessage(e.target.value)}
                 onKeyDown={handleKeyDown}
                 rows={2}
-                disabled={isSendingMessage}
+                disabled={isCurrentSending}
                 placeholder={
                   chatMode === 'meeting'
                     ? selectedMeeting
@@ -901,11 +929,11 @@ export function ChatPage() {
               />
               <button
                 type="submit"
-                disabled={!inputMessage.trim() || isSendingMessage}
+                disabled={!inputMessage.trim() || isCurrentSending}
                 className="absolute bottom-3 right-3 flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs transition hover:bg-indigo-500 disabled:opacity-40 disabled:hover:bg-indigo-600"
                 aria-label="Send message"
               >
-                {isSendingMessage ? (
+                {isCurrentSending ? (
                   <RefreshCw className="h-4 w-4 animate-spin" />
                 ) : (
                   <Send className="h-4 w-4" />

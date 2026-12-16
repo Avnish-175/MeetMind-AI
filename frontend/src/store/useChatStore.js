@@ -17,19 +17,29 @@ import {
 } from '../services/agentApi';
 import { loadLocalPreferences } from '../services/settingsApi';
 
+const omitKey = (record, key) => {
+  if (!record || !(key in record)) return record;
+  const next = { ...record };
+  delete next[key];
+  return next;
+};
+
 export const useChatStore = create((set, get) => ({
   conversations: [],
   activeConversationId: null,
   currentConversation: null,
+  conversationCache: {},
+  _selectRequestSeq: 0,
   chatMode: loadLocalPreferences().default_chat_mode,
   selectedMeetingId: null,
   isLoadingConversations: false,
   isLoadingMessages: false,
-  isSendingMessage: false,
+  sendingMessages: {},
   isCreatingConversation: false,
   deletingConversationId: null,
   error: null,
-  toolExecutions: [],
+  conversationErrors: {},
+  toolExecutionsByConversation: {},
   pendingActions: [],
   decidingActionId: null,
 
@@ -50,24 +60,47 @@ export const useChatStore = create((set, get) => ({
   },
 
   selectConversation: async (id) => {
-    if (get().activeConversationId === id && get().currentConversation?.id === id) {
+    const state = get();
+    if (state.activeConversationId === id && state.currentConversation?.id === id) {
       return;
     }
+
+    const requestSeq = state._selectRequestSeq + 1;
+    const cached = state.conversationCache[id] ?? null;
+
     set({
       activeConversationId: id,
-      isLoadingMessages: true,
+      currentConversation: cached,
+      _selectRequestSeq: requestSeq,
+      isLoadingMessages: !cached,
       error: null,
     });
+
     try {
       const detail = await fetchConversationById(id);
-      set({
-        currentConversation: detail,
-        isLoadingMessages: false,
+      set((curr) => {
+        const nextCache = { ...curr.conversationCache, [id]: detail };
+        if (curr._selectRequestSeq !== requestSeq || curr.activeConversationId !== id) {
+          return { conversationCache: nextCache };
+        }
+        return {
+          conversationCache: nextCache,
+          currentConversation: detail,
+          isLoadingMessages: false,
+        };
       });
     } catch (err) {
-      set({
-        isLoadingMessages: false,
-        error: extractChatErrorMessage(err, 'Failed to load conversation messages.'),
+      set((curr) => {
+        if (curr._selectRequestSeq !== requestSeq || curr.activeConversationId !== id) {
+          return {};
+        }
+        return {
+          isLoadingMessages: false,
+          conversationErrors: {
+            ...curr.conversationErrors,
+            [id]: extractChatErrorMessage(err, 'Failed to load conversation messages.'),
+          },
+        };
       });
     }
   },
@@ -76,17 +109,19 @@ export const useChatStore = create((set, get) => ({
     set({ isCreatingConversation: true, error: null });
     try {
       const newConv = await createConversation({ title });
-      const currentList = get().conversations;
       const detail = {
         ...newConv,
         messages: [],
       };
-      set({
-        conversations: [newConv, ...currentList],
+      set((state) => ({
+        conversations: [newConv, ...state.conversations],
+        conversationCache: { ...state.conversationCache, [newConv.id]: detail },
         activeConversationId: newConv.id,
         currentConversation: detail,
+        _selectRequestSeq: state._selectRequestSeq + 1,
+        isLoadingMessages: false,
         isCreatingConversation: false,
-      });
+      }));
       return newConv;
     } catch (err) {
       set({
@@ -105,14 +140,16 @@ export const useChatStore = create((set, get) => ({
     set({ selectedMeetingId: meetingId });
   },
 
-  sendMessage: async (content) => {
+  sendMessage: async (content, conversationIdOverride = null) => {
     const trimmed = content.trim();
     if (!trimmed) return;
 
-    const { chatMode, selectedMeetingId } = get();
-    const resolvedMeetingId = chatMode === 'meeting' ? selectedMeetingId : null;
+    const initialState = get();
+    const requestChatMode = initialState.chatMode;
+    const resolvedMeetingId =
+      requestChatMode === 'meeting' ? initialState.selectedMeetingId : null;
 
-    let targetId = get().activeConversationId;
+    let targetId = conversationIdOverride ?? initialState.activeConversationId;
 
     // If no active conversation, create one automatically
     if (!targetId) {
@@ -123,34 +160,56 @@ export const useChatStore = create((set, get) => ({
       targetId = created.id;
     }
 
-    // Optimistically add user message to the UI
+    // Guard against concurrent duplicate submission within the exact same conversation
+    if (get().sendingMessages[targetId]) {
+      return;
+    }
+
+    // Optimistically add user message to the target conversation's cache and active UI if visible
     const tempUserMsg = {
       id: -Date.now(),
       conversation_id: targetId,
       role: 'user',
       content: trimmed,
-      mode: chatMode,
+      mode: requestChatMode,
       meeting_id: resolvedMeetingId,
       created_at: new Date().toISOString(),
     };
 
-    const prevDetail = get().currentConversation;
-    if (prevDetail && prevDetail.id === targetId) {
-      set({
-        currentConversation: {
-          ...prevDetail,
-          messages: [...prevDetail.messages, tempUserMsg],
-        },
-      });
-    }
+    set((state) => {
+      const existingDetail =
+        state.conversationCache[targetId] ??
+        (state.currentConversation?.id === targetId ? state.currentConversation : null);
 
-    set({ isSendingMessage: true, error: null });
+      const updatedDetail = existingDetail
+        ? {
+            ...existingDetail,
+            messages: [...existingDetail.messages, tempUserMsg],
+          }
+        : null;
+
+      return {
+        conversationCache: updatedDetail
+          ? { ...state.conversationCache, [targetId]: updatedDetail }
+          : state.conversationCache,
+        currentConversation:
+          state.activeConversationId === targetId && updatedDetail
+            ? updatedDetail
+            : state.currentConversation,
+        sendingMessages: { ...state.sendingMessages, [targetId]: true },
+        conversationErrors: { ...state.conversationErrors, [targetId]: null },
+        error: null,
+      };
+    });
 
     try {
-      if (chatMode === 'agent') {
+      if (requestChatMode === 'agent') {
         const agentRes = await sendAgentMessage(trimmed, targetId);
         set((state) => ({
-          toolExecutions: agentRes.tool_executions,
+          toolExecutionsByConversation: {
+            ...state.toolExecutionsByConversation,
+            [targetId]: agentRes.tool_executions,
+          },
           pendingActions: [
             ...agentRes.pending_actions,
             ...state.pendingActions.filter(
@@ -160,31 +219,63 @@ export const useChatStore = create((set, get) => ({
           ],
         }));
       } else {
-        await sendChatMessage(targetId, trimmed, chatMode, resolvedMeetingId);
+        await sendChatMessage(targetId, trimmed, requestChatMode, resolvedMeetingId);
       }
 
-      // Re-fetch conversation details to get synced messages from database
+      // Re-fetch target conversation details to get synced messages from database
       const updatedDetail = await fetchConversationById(targetId);
-      set({
-        currentConversation: updatedDetail,
-        isSendingMessage: false,
+      set((state) => {
+        const nextSending = omitKey(state.sendingMessages, targetId);
+        const isStillActive = state.activeConversationId === targetId;
+        return {
+          conversationCache: { ...state.conversationCache, [targetId]: updatedDetail },
+          currentConversation: isStillActive ? updatedDetail : state.currentConversation,
+          _selectRequestSeq: isStillActive
+            ? state._selectRequestSeq + 1
+            : state._selectRequestSeq,
+          sendingMessages: nextSending,
+        };
       });
 
       // Update conversation list to reflect new updated_at and possible title change
-      const convList = await fetchConversations();
-      set({ conversations: convList.items });
-    } catch (err) {
-      // Refresh current conversation from DB to ensure user message is visible even if assistant failed
       try {
-        const synced = await fetchConversationById(targetId);
-        set({ currentConversation: synced });
+        const convList = await fetchConversations();
+        set({ conversations: convList.items });
       } catch {
-        // Fallback: keep current messages
+        // Ignore background list refresh failure
+      }
+    } catch (err) {
+      // Refresh target conversation from DB so user message remains visible even if assistant failed
+      let synced = null;
+      try {
+        synced = await fetchConversationById(targetId);
+      } catch {
+        // Fallback: keep cached/current messages
       }
 
-      set({
-        isSendingMessage: false,
-        error: extractChatErrorMessage(err, 'Failed to generate assistant response.'),
+      const errorMessage = extractChatErrorMessage(
+        err,
+        'Failed to generate assistant response.'
+      );
+
+      set((state) => {
+        const isStillActive = state.activeConversationId === targetId;
+        return {
+          conversationCache: synced
+            ? { ...state.conversationCache, [targetId]: synced }
+            : state.conversationCache,
+          currentConversation:
+            synced && isStillActive ? synced : state.currentConversation,
+          _selectRequestSeq:
+            synced && isStillActive
+              ? state._selectRequestSeq + 1
+              : state._selectRequestSeq,
+          sendingMessages: omitKey(state.sendingMessages, targetId),
+          conversationErrors: {
+            ...state.conversationErrors,
+            [targetId]: errorMessage,
+          },
+        };
       });
 
       // Still update conversation list so the updated_at timestamp is fresh
@@ -202,6 +293,12 @@ export const useChatStore = create((set, get) => ({
       const updated = await updateConversationTitle(id, { title });
       set((state) => ({
         conversations: state.conversations.map((c) => (c.id === id ? updated : c)),
+        conversationCache: state.conversationCache[id]
+          ? {
+              ...state.conversationCache,
+              [id]: { ...state.conversationCache[id], title: updated.title },
+            }
+          : state.conversationCache,
         currentConversation:
           state.currentConversation?.id === id
             ? { ...state.currentConversation, title: updated.title }
@@ -225,6 +322,11 @@ export const useChatStore = create((set, get) => ({
           conversations: nextConversations,
           activeConversationId: shouldResetCurrent ? null : state.activeConversationId,
           currentConversation: shouldResetCurrent ? null : state.currentConversation,
+          conversationCache: omitKey(state.conversationCache, id),
+          sendingMessages: omitKey(state.sendingMessages, id),
+          conversationErrors: omitKey(state.conversationErrors, id),
+          toolExecutionsByConversation: omitKey(state.toolExecutionsByConversation, id),
+          pendingActions: state.pendingActions.filter((a) => a.conversation_id !== id),
           deletingConversationId: null,
         };
       });
@@ -316,7 +418,15 @@ export const useChatStore = create((set, get) => ({
     }
   },
 
-  clearError: () => {
-    set({ error: null });
+  clearError: (conversationId = null) => {
+    set((state) => {
+      const targetConvId = conversationId ?? state.activeConversationId;
+      return {
+        error: null,
+        conversationErrors: targetConvId
+          ? omitKey(state.conversationErrors, targetConvId)
+          : state.conversationErrors,
+      };
+    });
   },
 }));
