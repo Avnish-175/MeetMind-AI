@@ -1,3 +1,0 @@
-# Migration and rollback-only dependencies (not required for normal pgvector runtime)
--r requirements.txt
-chromadb>=1.5.3

@@ -423,7 +423,7 @@ export function LiveMeetingPage() {
                       : 'Transcript segments will appear here once the live session starts.'}
                 </p>
                 <p className="mt-1 max-w-sm text-xs text-slate-500">
-                  Post-meeting AI summary, action items, decisions, and ChromaDB indexing run automatically after you stop and finalize.
+                  Post-meeting AI summary, action items, decisions, and pgvector indexing run automatically after you stop and finalize.
                 </p>
               </div>
             ) : (

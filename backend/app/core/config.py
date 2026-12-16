@@ -1,5 +1,4 @@
 from pathlib import Path
-from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -42,17 +41,6 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL_NAME: str = "sentence-transformers/all-MiniLM-L6-v2"
     EMBEDDING_DIMENSION: int = 384
     EMBEDDING_DEVICE: str = "cpu"
-    CHROMA_PERSIST_DIRECTORY: str = str(BACKEND_DIR / "storage" / "vector_db" / "chroma")
-    CHROMA_COLLECTION_NAME: str = "meeting_chunks"
-
-    @field_validator("CHROMA_PERSIST_DIRECTORY", mode="after")
-    @classmethod
-    def _resolve_chroma_persist_directory(cls, value: str) -> str:
-        """Resolve relative CHROMA_PERSIST_DIRECTORY paths against BACKEND_DIR."""
-        path = Path(value)
-        if not path.is_absolute():
-            return str((BACKEND_DIR / path).resolve())
-        return str(path)
     RAG_CHUNK_SIZE: int = 800
     RAG_CHUNK_OVERLAP: int = 150
     RAG_TOP_K: int = 5

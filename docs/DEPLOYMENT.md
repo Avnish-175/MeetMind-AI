@@ -25,7 +25,7 @@ Copy the example environment files and configure them for your environment:
   - Text/Agent model: `qwen2.5:1.5b` (`OLLAMA_MODEL`)
   - Vision model: `qwen2.5vl:3b` (`OLLAMA_VISION_MODEL`)
 - **Faster-Whisper**: Configured for CPU `int8` (`WHISPER_MODEL_SIZE=small`, `WHISPER_DEVICE=cpu`, `WHISPER_COMPUTE_TYPE=int8`) to fit within 8 GB RAM alongside Ollama.
-- **Vector Storage (`pgvector`)**: Stored in PostgreSQL (`meeting_chunks` table with 384-dim `vector` column and HNSW cosine index). ChromaDB is no longer part of the active runtime architecture.
+- **Vector Storage (`pgvector`)**: Stored in PostgreSQL (`meeting_chunks` table with 384-dim `vector` column and HNSW cosine index).
 
 ## 4. Storage & Git Hygiene
 - Uploaded media and extracted frames are stored under `storage/` and excluded from Git via `.gitignore`.
